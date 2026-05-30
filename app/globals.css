@@ -1,0 +1,173 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #080c18;
+  --card: #1a2035;
+  --card-glass: rgba(12, 18, 34, 0.72);
+  --border: rgba(217, 116, 30, 0.12);
+  --border-strong: rgba(217, 116, 30, 0.25);
+  --text: #f0ece4;
+  --text-muted: #9a8e82;
+  --accent: #d9741e;
+  --accent-hover: #e8883a;
+  --accent-glow: rgba(217, 116, 30, 0.15);
+  --green: #5a8f6a;
+  --red: #8f3a3a;
+  --orange: #d9741e;
+  --sidebar-w: 224px;
+  --sidebar-w-collapsed: 64px;
+}
+
+[data-theme="light"] {
+  --bg: #f0ebe3;
+  --card: #e8e0d4;
+  --card-glass: rgba(240, 235, 227, 0.78);
+  --border: rgba(180, 120, 60, 0.15);
+  --border-strong: rgba(180, 120, 60, 0.3);
+  --text: #1a1410;
+  --text-muted: #7a7066;
+  --accent: #b8611a;
+  --accent-hover: #d9741e;
+  --accent-glow: rgba(184, 97, 26, 0.12);
+  --green: #3d7a4e;
+  --red: #8f3a3a;
+  --orange: #b8611a;
+}
+
+[data-theme="light"] .glass {
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="light"] .glass-strong {
+  background: rgba(240, 235, 227, 0.9);
+  box-shadow: 0 4px 32px rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="light"] .skeuo-btn {
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+[data-theme="light"] .skeuo-btn:active {
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12), inset 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="light"] .sidebar {
+  background: rgba(240, 235, 227, 0.95);
+}
+
+[data-theme="light"] .orange-tab-inactive {
+  background: rgba(240, 235, 227, 0.6);
+}
+
+[data-theme="light"] .pixel-agent-chip-neutral {
+  background: rgba(122, 112, 102, 0.14);
+  border-color: rgba(122, 112, 102, 0.25);
+  color: #5a5248;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.glass {
+  background: var(--card-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+}
+
+.glass-strong {
+  background: rgba(12, 18, 34, 0.85);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
+}
+
+.skeuo-btn {
+  background: linear-gradient(145deg, rgba(217, 116, 30, 0.2), rgba(217, 116, 30, 0.08));
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: all 0.12s ease;
+}
+.skeuo-btn:hover {
+  background: linear-gradient(145deg, rgba(217, 116, 30, 0.28), rgba(217, 116, 30, 0.12));
+}
+.skeuo-btn:active {
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4), inset 0 1px 2px rgba(0, 0, 0, 0.3);
+  transform: translateY(1px);
+}
+
+.orange-tab {
+  transition: all 0.15s ease;
+}
+.orange-tab-active {
+  background: var(--accent);
+  color: var(--bg);
+  border-color: var(--accent);
+}
+.orange-tab-inactive {
+  background: rgba(12, 18, 34, 0.5);
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+.orange-tab-inactive:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.card-hover:hover {
+  box-shadow: 0 0 24px var(--accent-glow);
+  border-color: var(--border-strong);
+}
+
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  flex-direction: column;
+  background: rgba(8, 12, 24, 0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-right: 1px solid var(--border);
+  z-index: 40;
+  transition: width 0.2s ease;
+}
+
+.sidebar-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.sidebar-footer {
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+  padding: 12px 16px;
+}
+
+.bg-orange-glow {
+  background: var(--accent-glow);
+}
+
+.pixel-agent-chip-working {
+  background: rgba(90, 143, 106, 0.15);
+  border-color: rgba(90, 143, 106, 0.35);
+  color: #5a8f6a;
+}
+
+.pixel-agent-chip-idle {
+  background: rgba(217, 116, 30, 0.14);
+  border-color: rgba(217, 116, 30, 0.3);
+  color: #d9741e;
+}
+
+.pixel-agent-chip-neutral {
+  background: rgba(154, 142, 130, 0.18);
+  border-color: rgba(154, 142, 130, 0.3);
+  color: #c4b8aa;
+}

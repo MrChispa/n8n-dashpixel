@@ -1,0 +1,14 @@
+version: "3.9"
+
+services:
+  dashboard:
+    build: .
+    container_name: n8n-brainmatic
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - N8N_API_URL=${N8N_API_URL}
+      - N8N_API_KEY=${N8N_API_KEY}
+      - NEXT_PUBLIC_N8N_URL=${NEXT_PUBLIC_N8N_URL:-${N8N_API_URL}}
+      - NODE_ENV=production
