@@ -30,9 +30,17 @@ export async function GET() {
       else if (wf.active && timeDiff < 30 * 60 * 1000) state = 'idle'
       else state = 'offline'
 
-      const subagents = wfExecs.slice(0, 3).map(e => ({
+      // Only in-flight runs become "workers": finished executions are history
+      // and should not spawn characters in the visualizers.
+      const inFlight = wfExecs
+        .filter(e => e.status === 'running' || e.status === 'waiting')
+        .slice(0, 3)
+      const subagents = inFlight.map(e => ({
         toolId: e.id,
         label: `${e.mode} · ${e.status}`,
+        status: e.status,
+        mode: e.mode,
+        startedAt: e.startedAt ?? null,
         activityEvents: e.startedAt ? [{ key: e.id, text: `${e.status} in ${e.mode} mode`, at: new Date(e.startedAt).getTime() }] : [],
       }))
 

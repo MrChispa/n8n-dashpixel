@@ -41,6 +41,11 @@ export interface ChispaHomeLabels {
   filterInactive: string;
   showingCaption: string;
   noMatches: string;
+  workersTitle: string;
+  workerRunning: string;
+  workerWaiting: string;
+  workerSuccess: string;
+  workerError: string;
 }
 
 export const defaultLabels: ChispaHomeLabels = {
@@ -83,6 +88,11 @@ export const defaultLabels: ChispaHomeLabels = {
   filterInactive: "Inactivos",
   showingCaption: "Mostrando {shown} de {total}",
   noMatches: "Ningún flujo coincide con el filtro.",
+  workersTitle: "Ejecuciones en curso",
+  workerRunning: "En curso",
+  workerWaiting: "En espera",
+  workerSuccess: "OK",
+  workerError: "Con error",
 };
 
 export const zoneLabelKey: Record<ZoneId, keyof ChispaHomeLabels> = {

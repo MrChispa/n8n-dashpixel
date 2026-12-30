@@ -485,13 +485,88 @@ function agentColor(palette: ChispaHomePalette, name: string): string {
 }
 
 /** Sprite plus labels: ~76 wide and 116 tall above the placement anchor. */
-export function agentBounds(placed: { x: number; y: number }): {
+/** Maximum helper sprites drawn next to one agent. */
+export const MAX_VISIBLE_WORKERS = 3;
+
+export function agentWorkerCount(agent: { workers?: { label: string }[] } | undefined): number {
+  return Math.min(MAX_VISIBLE_WORKERS, agent?.workers?.length ?? 0);
+}
+
+export function agentBounds(placed: { x: number; y: number; agent?: { workers?: { label: string }[] } }): {
   x: number;
   y: number;
   w: number;
   h: number;
 } {
-  return { x: placed.x - 35, y: placed.y - 108, w: 76, h: 116 };
+  const extraWidth = agentWorkerCount(placed.agent) * 24;
+  return { x: placed.x - 35, y: placed.y - 108, w: 76 + extraWidth, h: 116 };
+}
+
+const WORKER_SCALE = 0.62;
+
+function workerSceneStatus(status: string | undefined): VisualizerStatus {
+  if (status === "error") return "error";
+  if (status === "waiting") return "waiting";
+  if (status === "success") return "idle";
+  return "working";
+}
+
+/** Small helper sprites drawn beside the parent flow (in-flight runs only). */
+function drawWorkers(
+  ctx: CanvasRenderingContext2D,
+  placed: PlacedAgent,
+  sheet: HTMLImageElement | null,
+  palette: ChispaHomePalette,
+  timeOfDay: TimeOfDay,
+  time: number,
+): void {
+  const workers = placed.agent.workers ?? [];
+  if (workers.length === 0) return;
+  const frame = CHISPAHOME_ASSET_MANIFEST.guestFrame;
+  const smoothing = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+
+  workers.slice(0, MAX_VISIBLE_WORKERS).forEach((worker, index) => {
+    const wx = placed.x + 34 + index * 24;
+    const wy = placed.y + 14;
+    const sceneStatus = workerSceneStatus(worker.status);
+    const width = frame.width * GUEST_SCALE * WORKER_SCALE;
+    const height = frame.height * GUEST_SCALE * WORKER_SCALE;
+
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = "#000";
+    ctx.beginPath();
+    ctx.ellipse(wx, wy, 9, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    if (sheet) {
+      const seed = (hashString(worker.label) + index) % frame.cols;
+      const { col, row } = guestFrame(sceneStatus, time, seed);
+      ctx.drawImage(
+        sheet,
+        col * frame.width,
+        row * frame.height,
+        frame.width,
+        frame.height,
+        Math.round(wx - width / 2),
+        Math.round(wy - height),
+        width,
+        height,
+      );
+    } else {
+      ctx.fillStyle = palette.status[sceneStatus];
+      ctx.fillRect(Math.round(wx - 5), Math.round(wy - 16), 10, 16);
+    }
+
+    // status dot above the helper
+    ctx.fillStyle = palette.status[sceneStatus];
+    ctx.beginPath();
+    ctx.arc(wx, wy - height - 7, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.imageSmoothingEnabled = smoothing;
 }
 
 function pickGuestSheet(art: VisualizerArt | null | undefined, name: string): HTMLImageElement | null {
@@ -691,6 +766,8 @@ export function drawAgent(
   const bodyTop = sheet
     ? drawAgentArt(ctx, animated, sheet, palette, timeOfDay, options, time)
     : drawProceduralAgent(ctx, animated, palette, timeOfDay, options);
+
+  drawWorkers(ctx, animated, sheet, palette, timeOfDay, time);
 
   drawStatusBubble(ctx, status, centerX, bodyTop);
 

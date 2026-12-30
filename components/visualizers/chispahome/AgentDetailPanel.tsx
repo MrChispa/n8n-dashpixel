@@ -1,4 +1,4 @@
-import type { VisualizerAgent } from "@/lib/visualizers/types";
+import type { VisualizerAgent, VisualizerWorkerStatus } from "@/lib/visualizers/types";
 import type { ChispaHomeLabels } from "./labels";
 import { statusLabelKey } from "./labels";
 import { defaultChispaHomePalette } from "./theme";
@@ -13,6 +13,20 @@ function formatRelative(epoch: number | null | undefined): string {
   if (hours < 24) return `${hours}h`;
   return `${Math.round(hours / 24)}d`;
 }
+
+const WORKER_LABEL_KEY: Record<VisualizerWorkerStatus, keyof ChispaHomeLabels> = {
+  running: "workerRunning",
+  waiting: "workerWaiting",
+  success: "workerSuccess",
+  error: "workerError",
+};
+
+const WORKER_COLOR_KEY: Record<VisualizerWorkerStatus, keyof typeof defaultChispaHomePalette.status> = {
+  running: "working",
+  waiting: "waiting",
+  success: "idle",
+  error: "error",
+};
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
@@ -77,6 +91,31 @@ export function AgentDetailPanel({
         <Field label={labels.lastActive} value={formatRelative(agent.lastActive)} />
         {tags.length > 0 && <Field label={labels.tags} value={tags.join(", ")} />}
       </dl>
+
+      {agent.workers && agent.workers.length > 0 && (
+        <div className="mt-3 border-t border-[var(--border)]/60 pt-2">
+          <div className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+            {labels.workersTitle}
+          </div>
+          <ul className="mt-1 space-y-1">
+            {agent.workers.map((worker, index) => (
+              <li key={worker.id ?? `${worker.label}-${index}`} className="flex items-center gap-2 text-xs">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 flex-none rounded-full"
+                  style={{ background: defaultChispaHomePalette.status[WORKER_COLOR_KEY[worker.status]] }}
+                />
+                <span className="min-w-0 flex-1 truncate text-[var(--text)]" title={worker.label}>
+                  {worker.label}
+                </span>
+                <span className="flex-none text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                  {labels[WORKER_LABEL_KEY[worker.status]]}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {href && (
         <a

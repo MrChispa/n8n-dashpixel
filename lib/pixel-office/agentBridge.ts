@@ -3,9 +3,19 @@ import { OfficeState } from './engine/officeState'
 export interface SubagentInfo {
   toolId: string
   label: string
+  status?: string
+  mode?: string
+  startedAt?: string | number | null
   sessionKey?: string
   childSessionKey?: string
   activityEvents?: Array<{ key: string; text: string; at: number }>
+}
+
+/** Worker characters show which flow they belong to: "<flow> · <mode>". */
+function workerLabelFor(parentName: string, sub: SubagentInfo): string {
+  const role = sub.mode || sub.label || 'worker'
+  const raw = `${parentName.trim()} · ${role}`
+  return raw.length > 22 ? `${raw.slice(0, 21)}…` : raw
 }
 
 export interface AgentActivity {
@@ -100,16 +110,19 @@ export function syncAgentsToOffice(
       for (const sub of activity.subagents) {
         const subKey = sub.sessionKey ? `${sub.sessionKey}::${sub.toolId}` : sub.toolId
         currentSubKeys.add(subKey)
+        // Worker label = parent flow + worker role, never a generic "Temp"
+        // and never the execution id.
+        const workerLabel = workerLabelFor(activity.name?.trim() || activity.agentId, sub)
         const existingSubId = office.getSubagentId(charId, subKey)
         if (existingSubId === null) {
           const subId = office.addSubagent(charId, subKey)
           office.setAgentActive(subId, true)
           const subCh = office.characters.get(subId)
-          if (subCh) subCh.label = office.getTempWorkerLabel()
+          if (subCh) subCh.label = workerLabel
         } else {
           const subCh = office.characters.get(existingSubId)
           if (subCh) {
-            subCh.label = office.getTempWorkerLabel()
+            subCh.label = workerLabel
             office.setAgentActive(existingSubId, true)
           }
         }

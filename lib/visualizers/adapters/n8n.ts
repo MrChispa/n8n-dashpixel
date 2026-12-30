@@ -5,6 +5,8 @@ import type {
   VisualizerMetrics,
   VisualizerSnapshot,
   VisualizerStatus,
+  VisualizerWorker,
+  VisualizerWorkerStatus,
 } from "../types";
 
 /**
@@ -46,6 +48,9 @@ interface N8nConfigResponse {
 interface N8nActivitySubagent {
   toolId?: string;
   label?: string;
+  status?: string;
+  mode?: string;
+  startedAt?: string | number | null;
   activityEvents?: { key?: string; text?: string; at?: number }[];
 }
 
@@ -105,6 +110,50 @@ export interface N8nAdapterRawData {
 
 const FAILURE_EXECUTION_STATUSES = new Set(["error", "crashed", "failed", "timedOut"]);
 
+/** Human labels for n8n execution modes (shown next to the flow name). */
+const MODE_LABELS: Record<string, string> = {
+  webhook: "Webhook",
+  schedule: "Programado",
+  manual: "Manual",
+  trigger: "Disparador",
+  test: "Prueba",
+  cli: "CLI",
+  internal: "Interno",
+};
+
+const WORKER_STATUSES: Record<string, VisualizerWorkerStatus> = {
+  running: "running",
+  waiting: "waiting",
+  success: "success",
+  error: "error",
+  crashed: "error",
+  failed: "error",
+  timedOut: "error",
+};
+
+const WORKER_STATUS_LABELS: Record<VisualizerWorkerStatus, string> = {
+  running: "en curso",
+  waiting: "en espera",
+  success: "ok",
+  error: "con error",
+};
+
+function mapWorkers(subagents?: N8nActivitySubagent[]): VisualizerWorker[] {
+  return (subagents ?? []).map((sub, index) => {
+    const mode = typeof sub.mode === "string" && sub.mode.length > 0 ? sub.mode : undefined;
+    const label = (mode ? MODE_LABELS[mode] ?? mode : undefined) ?? sub.label?.trim() ?? sub.toolId ?? "Worker";
+    const status = WORKER_STATUSES[String(sub.status ?? "")] ?? "running";
+    return {
+      id: sub.toolId ?? `worker-${index}`,
+      label,
+      status,
+      mode,
+      startedAt: typeof sub.startedAt === "number" ? sub.startedAt : parseEpoch(sub.startedAt ?? null),
+      message: firstActivityMessage(sub),
+    };
+  });
+}
+
 function firstActivityMessage(subagent?: N8nActivitySubagent): string | null {
   const events = subagent?.activityEvents ?? [];
   if (events.length === 0) return null;
@@ -158,7 +207,6 @@ export function mapN8nToSnapshot(raw: N8nAdapterRawData, now: number = Date.now(
   const agents: VisualizerAgent[] = workflows.map((workflow, index) => {
     const id = workflow.id ?? `workflow-${index}`;
     const activity = activityById.get(id);
-    const subagent = activity?.subagents?.[0];
     const triggeredAlert = triggeredByWorkflow.get(id);
     const active = Boolean(workflow.active);
     const lastExecutionStatus = workflow.lastExecution?.status;
@@ -170,6 +218,8 @@ export function mapN8nToSnapshot(raw: N8nAdapterRawData, now: number = Date.now(
     });
     const name = (workflow.name ?? "").trim() || activity?.name?.trim() || "Untitled workflow";
     const triggerTypes = workflow.triggerTypes ?? [];
+    const workers = mapWorkers(activity?.subagents);
+    const leadWorker = workers[0];
 
     return {
       id,
@@ -177,8 +227,11 @@ export function mapN8nToSnapshot(raw: N8nAdapterRawData, now: number = Date.now(
       status,
       role: triggerTypes.length > 0 ? triggerTypes.join(", ") : "workflow",
       emoji: workflow.emoji || activity?.emoji || "🤖",
-      currentTool: subagent?.label ?? subagent?.toolId ?? null,
-      message: firstActivityMessage(subagent) ?? (triggeredAlert ? "Run failed" : null),
+      currentTool: leadWorker?.label ?? null,
+      message:
+        (leadWorker ? `${leadWorker.label} ${WORKER_STATUS_LABELS[leadWorker.status]}` : null) ??
+        (triggeredAlert ? "Ejecución fallida" : null),
+      workers,
       executionCount: typeof workflow.executionCount === "number" ? workflow.executionCount : undefined,
       errorCount: typeof workflow.errorCount === "number" ? workflow.errorCount : undefined,
       lastActive: activity?.lastActive ?? parseEpoch(workflow.lastExecution?.startedAt),

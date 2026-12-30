@@ -15,6 +15,10 @@ dashboard theme**: it renders whatever `VisualizerAgent[]` + `VisualizerMetrics`
   is ordered by severity (`error → working → waiting → idle → offline`, then by name).
   Metrics stay global and the header shows `Showing N of M`. Above 24 visible agents only
   the hovered/selected agent keeps its name label so the rooms stay readable.
+- Workers: `agents[].workers` (in-flight runs) are drawn as small helper sprites next to
+  their flow inside the same room, with a status dot; clicking them selects the parent
+  flow, and the detail panel lists them (`Ejecuciones en curso`). Nothing is drawn for
+  finished executions.
 - UI copy ships in Spanish by default (`labels.ts`); every string can be overridden with
   the `labels` prop for another language or host app.
 - All art is procedural (canvas rects/paths generated at runtime). No third-party assets,

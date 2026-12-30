@@ -17,6 +17,25 @@ export const VISUALIZER_STATUSES: readonly VisualizerStatus[] = [
   "offline",
 ];
 
+export type VisualizerWorkerStatus = "running" | "waiting" | "success" | "error";
+
+/**
+ * A helper currently working for an agent: an in-flight backend execution
+ * (n8n run, Mastra tool call...). Finished runs belong in the detail panel
+ * history, not in the scene.
+ */
+export interface VisualizerWorker {
+  /** External id (execution id...). Debug/links only — never rendered. */
+  id?: string;
+  /** Short human role of the worker, e.g. "Webhook" or "Programado". */
+  label: string;
+  status: VisualizerWorkerStatus;
+  /** Raw backend mode (webhook, schedule, manual...). */
+  mode?: string;
+  startedAt?: number | null;
+  message?: string | null;
+}
+
 export interface VisualizerAgent {
   /**
    * External identifier (n8n workflow id, Mastra thread/session id...).
@@ -33,6 +52,8 @@ export interface VisualizerAgent {
   currentTool?: string | null;
   /** Latest activity message, when the backend reports it. */
   message?: string | null;
+  /** Helpers running right now for this agent (in-flight executions). */
+  workers?: VisualizerWorker[];
   executionCount?: number;
   errorCount?: number;
   /** Epoch milliseconds of the last observed activity. */

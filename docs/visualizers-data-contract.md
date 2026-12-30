@@ -29,7 +29,17 @@ interface VisualizerAgent {
   executionCount?: number;
   errorCount?: number;
   lastActive?: number | null;   // epoch ms
+  workers?: VisualizerWorker[]; // helpers running right now (in-flight runs only)
   metadata?: Record<string, unknown>;
+}
+
+interface VisualizerWorker {
+  id?: string;                  // execution id: debug/links only, never rendered
+  label: string;                // human role, e.g. "Webhook", "Programado"
+  status: "running" | "waiting" | "success" | "error";
+  mode?: string;                // raw backend mode
+  startedAt?: number | null;
+  message?: string | null;
 }
 
 interface VisualizerMetrics {
@@ -67,6 +77,13 @@ interface VisualizerDataSource {
 Status resolution priority (documented in `resolveStatus`):
 `working` (live activity) → `waiting` (execution queued) → `error` (failed execution or triggered
 alert) → `offline` (inactive workflow) → `idle`.
+
+Workers: only executions that are in flight (`running`, `waiting`) become workers —
+both in `/api/agent-activity` (which only emits in-flight `subagents`, with real
+`status`, `mode` and `startedAt`) and in the adapter. Finished runs are history: they
+stay in the detail panel/counters, never as characters in the scene. Both visualizers
+consume the same `workers` array: ChispaHome draws them as small helpers beside the
+parent flow and Pixel Office labels its worker characters `<flujo> · <modo>`.
 
 Per-workflow metadata exposed to visualizers: `workflowId`, `active`, `tags`, `triggerTypes`,
 `successCount`, `lastExecutionStatus`, `lastExecutionId`, `failureCount`, `workflowUrl`.

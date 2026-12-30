@@ -66,6 +66,11 @@ function useChispaLabels(): ChispaHomeLabels {
       filterInactive: t("chispa.filterInactive"),
       showingCaption: t("chispa.showingCaption"),
       noMatches: t("chispa.noMatches"),
+      workersTitle: t("chispa.workersTitle"),
+      workerRunning: t("chispa.workerRunning"),
+      workerWaiting: t("chispa.workerWaiting"),
+      workerSuccess: t("chispa.workerSuccess"),
+      workerError: t("chispa.workerError"),
     }),
     [t],
   );

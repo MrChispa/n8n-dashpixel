@@ -72,6 +72,11 @@ const en: Record<string, any> = {
     "chispa.filterInactive": "Inactivos",
     "chispa.showingCaption": "Mostrando {shown} de {total}",
     "chispa.noMatches": "Ningún flujo coincide con el filtro.",
+    "chispa.workersTitle": "Ejecuciones en curso",
+    "chispa.workerRunning": "En curso",
+    "chispa.workerWaiting": "En espera",
+    "chispa.workerSuccess": "OK",
+    "chispa.workerError": "Con error",
 
     "common.loading": "loading...",
     "common.loadError": "Failed to load",
