@@ -5,12 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useI18n, LanguageSwitcher } from "@/lib/i18n";
 import { ThemeSwitcher } from "@/lib/theme";
+import { VisualizerSwitcher, VisualizerSwitcherDock } from "@/app/components/visualizer-switcher";
 
 const BUGS_ENABLED_KEY = "pixel-office-bugs-enabled";
 const BUGS_COUNT_KEY = "pixel-office-bugs-count";
 const BUGS_MAX = 400;
 
-type NavIconName = "agents" | "pixelOffice" | "models" | "sessions" | "stats" | "alerts" | "skills" | "health";
+type NavIconName = "agents" | "pixelOffice" | "chispaHome" | "models" | "sessions" | "stats" | "alerts" | "skills" | "health";
 type PixelTone = "base" | "shade" | "light";
 type PixelRect = { x: number; y: number; w?: number; h?: number; tone?: PixelTone; opacity?: number };
 type PixelPalette = { base: string; shade: string; light: string };
@@ -78,6 +79,20 @@ function NavPixelIcon({ name, active }: { name: NavIconName; active: boolean }) 
           { x: 4, y: 7, w: 3, h: 3, tone: "shade" },
           { x: 9, y: 7, w: 3, h: 3, tone: "shade" },
           { x: 6, y: 10, w: 4, h: 3, tone: "light", opacity: 0.9 },
+        ]} />
+      );
+    case "chispaHome":
+      return (
+        <PixelSvg className={baseClass} palette={palette} pixels={[
+          { x: 7, y: 1, w: 2, h: 1, tone: "light" },
+          { x: 5, y: 2, w: 6, h: 1, tone: "base" },
+          { x: 3, y: 3, w: 10, h: 1, tone: "base" },
+          { x: 1, y: 4, w: 14, h: 1, tone: "shade" },
+          { x: 3, y: 5, w: 10, h: 9, tone: "base" },
+          { x: 5, y: 6, w: 2, h: 2, tone: "light", opacity: 0.85 },
+          { x: 9, y: 6, w: 2, h: 2, tone: "light", opacity: 0.85 },
+          { x: 7, y: 9, w: 2, h: 5, tone: "shade" },
+          { x: 12, y: 2, w: 2, h: 3, tone: "shade", opacity: 0.9 },
         ]} />
       );
     case "models":
@@ -178,6 +193,7 @@ const NAV_ITEMS: { group: string; items: { href: string; icon: NavIconName; labe
     items: [
       { href: "/", icon: "agents", labelKey: "nav.workflows" },
       { href: "/pixel-office", icon: "pixelOffice", labelKey: "nav.pixelOffice" },
+      { href: "/chispa-home", icon: "chispaHome", labelKey: "nav.chispaHome" },
       { href: "/credentials", icon: "models", labelKey: "nav.credentials" },
     ],
   },
@@ -346,6 +362,7 @@ export function Sidebar() {
                       </div>
                     </div>
                   ))}
+                  <VisualizerSwitcher variant="drawer" />
                   <div className="rounded-xl border border-[var(--border)] bg-[var(--card)]/65 p-2">
                     <button onClick={() => setExperimentOpen((v) => !v)}
                       className={`w-full flex items-center justify-between rounded-lg px-3 py-2 transition-colors ${
@@ -443,6 +460,7 @@ export function Sidebar() {
                 </div>
               </div>
             ))}
+            <VisualizerSwitcher variant="sidebar" collapsed={collapsed} />
             {!collapsed && (
               <div className="rounded-xl border border-[var(--border)] bg-[var(--card)]/65 p-1">
                 <button onClick={() => setExperimentOpen((v) => !v)}
@@ -483,6 +501,7 @@ export function Sidebar() {
       </aside>
 
       <div className="hidden md:block" style={{ width: collapsed ? 64 : 224, flexShrink: 0, transition: "width 0.2s" }} />
+      <VisualizerSwitcherDock />
     </>
   );
 }
