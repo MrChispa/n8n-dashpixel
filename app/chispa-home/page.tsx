@@ -85,7 +85,7 @@ export default function ChispaHomePage() {
   const { t } = useI18n();
   const { theme } = useTheme();
   const labels = useChispaLabels();
-  const { snapshot, loading, error, refresh } = useVisualizerData(n8nDataSource, { intervalMs: 10000 });
+  const { snapshot, loading, error, refresh } = useVisualizerData(n8nDataSource, { intervalMs: 2500 });
 
   const timeOfDay = theme === "light" ? "day" : "night";
 

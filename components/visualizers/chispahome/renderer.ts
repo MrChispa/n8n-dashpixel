@@ -27,6 +27,8 @@ const PROCEDURAL_SCALE = SCENE_WIDTH / 640;
 const GUEST_SCALE = 1.8;
 /** Working / error animation speed (frames per second). */
 const GUEST_FPS = 6;
+/** Walking cycle speed while an agent is moving between targets. */
+const WALK_FPS = 8;
 
 /** Cream/brown label scheme shared by bubbles, name pills and tool pills. */
 const LABEL_STYLE = {
@@ -464,6 +466,9 @@ export interface AgentRenderOptions {
   showLabels?: boolean;
   /** Dense scenes: only the focused agent keeps its name label. */
   labelsOnlyForFocused?: boolean;
+  /** Motion state: moving agents cycle the walk row and can face left. */
+  moving?: boolean;
+  facing?: 1 | -1;
 }
 
 /** Roster/scene ordering: most urgent status first. */
@@ -542,7 +547,7 @@ function drawWorkers(
 
     if (sheet) {
       const seed = (hashString(worker.label) + index) % frame.cols;
-      const { col, row } = guestFrame(sceneStatus, time, seed);
+      const { col, row } = guestFrame(sceneStatus, time, seed, false);
       ctx.drawImage(
         sheet,
         col * frame.width,
@@ -574,9 +579,23 @@ function pickGuestSheet(art: VisualizerArt | null | undefined, name: string): HT
   return art.guests[hashString(name) % art.guests.length] ?? null;
 }
 
-/** Deterministic frame: working → row 0, error → row 1, other statuses hold frame 0. */
-function guestFrame(status: VisualizerStatus, time: number, seed: number): { col: number; row: number } {
+/**
+ * Deterministic frame: moving agents cycle row 0 at walk speed; resting agents
+ * keep the existing per-status behaviour (working/error animate, others hold
+ * frame 0).
+ */
+function guestFrame(
+  status: VisualizerStatus,
+  time: number,
+  seed: number,
+  moving: boolean,
+): { col: number; row: number } {
   const { cols, rows } = CHISPAHOME_ASSET_MANIFEST.guestFrame;
+  if (moving) {
+    const step = Math.floor((time * WALK_FPS) / 1000) + seed;
+    const col = ((step % cols) + cols) % cols;
+    return { col, row: 0 };
+  }
   if (status === "working" || status === "error") {
     const step = Math.floor((time * GUEST_FPS) / 1000) + seed;
     const col = ((step % cols) + cols) % cols;
@@ -626,7 +645,8 @@ export function drawAgentArt(
   const { x, y, status, key } = placed;
   const frame = CHISPAHOME_ASSET_MANIFEST.guestFrame;
   const seed = hashString(key) % frame.cols;
-  const { col, row } = guestFrame(status, time, seed);
+  const moving = options.moving === true;
+  const { col, row } = guestFrame(status, time, seed, moving);
   const centerX = x + 3;
   const width = frame.width * GUEST_SCALE;
   const height = frame.height * GUEST_SCALE;
@@ -644,17 +664,35 @@ export function drawAgentArt(
 
   const smoothing = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(
-    sheet,
-    col * frame.width,
-    row * frame.height,
-    frame.width,
-    frame.height,
-    destX,
-    destY,
-    width,
-    height,
-  );
+  if (moving && options.facing === -1) {
+    ctx.save();
+    ctx.translate(centerX, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(
+      sheet,
+      col * frame.width,
+      row * frame.height,
+      frame.width,
+      frame.height,
+      -width / 2,
+      destY,
+      width,
+      height,
+    );
+    ctx.restore();
+  } else {
+    ctx.drawImage(
+      sheet,
+      col * frame.width,
+      row * frame.height,
+      frame.width,
+      frame.height,
+      destX,
+      destY,
+      width,
+      height,
+    );
+  }
   ctx.imageSmoothingEnabled = smoothing;
 
   drawSelectionRing(ctx, placed, palette, timeOfDay, options, centerX, y + 4, 22, 8);

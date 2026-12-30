@@ -11,14 +11,18 @@ export async function GET() {
   try {
     const [workflows, execs] = await Promise.all([
       fetchWorkflows(),
-      fetchExecutions(undefined, 100),
+      fetchExecutions(undefined, 250),
     ])
 
     const execMap = new Map<string, typeof execs>()
     for (const exec of execs) {
       const list = execMap.get(exec.workflowId) || []
-      if (list.length < 5) list.push(exec)
+      list.push(exec)
       execMap.set(exec.workflowId, list)
+    }
+    // Do not trust API order: newest startedAt first per workflow.
+    for (const list of execMap.values()) {
+      list.sort((a, b) => executionTime(b) - executionTime(a))
     }
 
     const agents = workflows.map(wf => {
@@ -71,6 +75,12 @@ export async function GET() {
   } catch (error: any) {
     return NextResponse.json({ agents: [], error: error.message })
   }
+}
+
+function executionTime(exec: { startedAt?: string | null }): number {
+  if (!exec.startedAt) return 0
+  const time = new Date(exec.startedAt).getTime()
+  return Number.isNaN(time) ? 0 : time
 }
 
 function getEmoji(name: string): string {

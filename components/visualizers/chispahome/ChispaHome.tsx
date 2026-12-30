@@ -15,9 +15,11 @@ import { AgentDetailPanel } from "./AgentDetailPanel";
 import { emptyVisualizerArt, loadVisualizerArt, type VisualizerArt } from "./assets";
 import { MetricsBar } from "./MetricsBar";
 import { defaultLabels, zoneLabelKey, statusLabelKey, type ChispaHomeLabels } from "./labels";
+import { createMotion, motionSpeed, resolveWalkablePoint, stepMotion, type AgentMotion } from "./motion";
 import { agentBounds, drawAgent, drawAmbient, drawBackground, statusRank } from "./renderer";
 import {
   defaultChispaHomePalette,
+  hashString,
   type ChispaHomePalette,
   type TimeOfDay,
 } from "./theme";
@@ -36,11 +38,6 @@ export interface ChispaHomeProps {
   initialTimeOfDay?: TimeOfDay;
   loading?: boolean;
   className?: string;
-}
-
-interface Position {
-  x: number;
-  y: number;
 }
 
 const MAX_DPR = 2;
@@ -169,7 +166,10 @@ export function ChispaHome({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const backgroundRef = useRef<HTMLCanvasElement | null>(null);
-  const positionsRef = useRef<Map<string, Position>>(new Map());
+  const motionsRef = useRef<Map<string, AgentMotion>>(new Map());
+  const pendingRoomsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
+  const placedSnapshotRef = useRef<Map<string, { x: number; y: number; zoneId: string }>>(new Map());
+  const lastFrameTimeRef = useRef<number | null>(null);
   const hoveredKeyRef = useRef<string | null>(null);
   const placedRef = useRef<PlacedAgent[]>(placed);
   const selectedRef = useRef<string | null>(null);
@@ -206,18 +206,50 @@ export function ChispaHome({
     [onSelectAgent],
   );
 
-  /** Keeps the animated positions in sync without restarting the render loop. */
+  /** Keeps one motion state per agent and routes room changes through a walk. */
   useEffect(() => {
-    const positions = positionsRef.current;
+    const motions = motionsRef.current;
+    const pendingRooms = pendingRoomsRef.current;
+    const snapshots = placedSnapshotRef.current;
     const nextKeys = new Set(placed.map((item) => item.key));
-    for (const key of Array.from(positions.keys())) {
-      if (!nextKeys.has(key)) positions.delete(key);
+    for (const key of Array.from(motions.keys())) {
+      if (!nextKeys.has(key)) motions.delete(key);
     }
-    // Reduced motion renders static frames, so the position map must jump to the
-    // target slot instead of easing towards it.
+    for (const key of Array.from(pendingRooms.keys())) {
+      if (!nextKeys.has(key)) pendingRooms.delete(key);
+    }
+    for (const key of Array.from(snapshots.keys())) {
+      if (!nextKeys.has(key)) snapshots.delete(key);
+    }
+    // Reduced motion renders static frames at the placement slots.
     const snap = prefersReducedMotion();
     for (const item of placed) {
-      if (snap || !positions.has(item.key)) positions.set(item.key, { x: item.x, y: item.y });
+      const previous = snapshots.get(item.key);
+      let motion = motions.get(item.key);
+      if (!motion) {
+        motion = createMotion(item.x, item.y, hashString(item.key));
+        motions.set(item.key, motion);
+      }
+      if (snap) {
+        motion.x = item.x;
+        motion.y = item.y;
+        motion.targetX = item.x;
+        motion.targetY = item.y;
+        motion.moving = false;
+        motion.facing = 1;
+        motion.pauseUntil = 0;
+        pendingRooms.delete(item.key);
+      } else if (
+        previous &&
+        (previous.x !== item.x || previous.y !== item.y || previous.zoneId !== item.zone.id)
+      ) {
+        // placeAgents moved the agent to another room/slot: walk there instead
+        // of teleporting, then wander inside the new room's walkArea.
+        const otherMotions = Array.from(motions.values()).filter((entry) => entry !== motion);
+        const target = resolveWalkablePoint(item.zone, item.x, item.y, otherMotions);
+        pendingRooms.set(item.key, target);
+      }
+      snapshots.set(item.key, { x: item.x, y: item.y, zoneId: item.zone.id });
     }
   }, [placed]);
 
@@ -272,19 +304,62 @@ export function ChispaHome({
       context.setTransform(scale, 0, 0, scale, 0, 0);
       drawAmbient(context, palette, { time, timeOfDay: timeOfDayRef.current }, art);
 
-      const positions = positionsRef.current;
-      const items = [...placedRef.current].sort((a, b) => (positions.get(a.key)?.y ?? a.y) - (positions.get(b.key)?.y ?? b.y));
+      const motions = motionsRef.current;
+      const pendingRooms = pendingRoomsRef.current;
+
+      if (!reducedMotion) {
+        const previousTime = lastFrameTimeRef.current;
+        lastFrameTimeRef.current = time;
+        const dt = previousTime === null ? 0 : Math.min(Math.max(time - previousTime, 0), 100);
+        const allMotions = Array.from(motions.values());
+
+        for (const item of placedRef.current) {
+          const motion = motions.get(item.key);
+          if (!motion) continue;
+          const pending = pendingRooms.get(item.key);
+          if (pending) {
+            const dx = pending.x - motion.x;
+            const dy = pending.y - motion.y;
+            const distance = Math.hypot(dx, dy);
+            if (distance <= 0.5) {
+              motion.x = pending.x;
+              motion.y = pending.y;
+              motion.targetX = motion.x;
+              motion.targetY = motion.y;
+              motion.moving = false;
+              motion.pauseUntil = time;
+              pendingRooms.delete(item.key);
+            } else {
+              if (Math.abs(dx) > 0.01) motion.facing = dx < 0 ? -1 : 1;
+              motion.moving = true;
+              if (dt > 0) {
+                const speed = motionSpeed(item.status, motion.seed);
+                const stepDistance = Math.min(distance, (speed * dt) / 1000);
+                motion.x += (dx / distance) * stepDistance;
+                motion.y += (dy / distance) * stepDistance;
+              }
+            }
+          } else {
+            stepMotion(motion, item.zone, allMotions, item.status, dt, time);
+          }
+        }
+      } else {
+        lastFrameTimeRef.current = null;
+      }
+
+      const items = [...placedRef.current].sort((a, b) => {
+        const ay = reducedMotion ? a.y : (motions.get(a.key)?.y ?? a.y);
+        const by = reducedMotion ? b.y : (motions.get(b.key)?.y ?? b.y);
+        return ay - by;
+      });
 
       for (const item of items) {
-        const current = positions.get(item.key) ?? { x: item.x, y: item.y };
-        if (!reducedMotion) {
-          current.x += (item.x - current.x) * 0.16;
-          current.y += (item.y - current.y) * 0.16;
-          positions.set(item.key, current);
-        }
+        const motion = reducedMotion ? null : motions.get(item.key);
+        const x = reducedMotion ? item.x : (motion?.x ?? item.x);
+        const y = reducedMotion ? item.y : (motion?.y ?? item.y);
         drawAgent(
           context,
-          { ...item, x: current.x, y: current.y },
+          { ...item, x, y },
           palette,
           timeOfDayRef.current,
           {
@@ -292,6 +367,8 @@ export function ChispaHome({
             hoveredKey: hoveredKeyRef.current,
             showLabels: showLabelsRef.current,
             labelsOnlyForFocused: labelsOnlyForFocusedRef.current,
+            moving: motion?.moving ?? false,
+            facing: motion?.facing ?? 1,
           },
           time,
           art,
@@ -338,14 +415,30 @@ export function ChispaHome({
     if (background) context.drawImage(background, 0, 0);
     const scale = canvas.width / SCENE_WIDTH;
     context.setTransform(scale, 0, 0, scale, 0, 0);
-    for (const item of placedRef.current) {
-      const current = positionsRef.current.get(item.key) ?? { x: item.x, y: item.y };
+    const reduced = prefersReducedMotion();
+    const motions = motionsRef.current;
+    const items = [...placedRef.current].sort((a, b) => {
+      const ay = reduced ? a.y : (motions.get(a.key)?.y ?? a.y);
+      const by = reduced ? b.y : (motions.get(b.key)?.y ?? b.y);
+      return ay - by;
+    });
+    for (const item of items) {
+      const motion = reduced ? null : motions.get(item.key);
+      const x = reduced ? item.x : (motion?.x ?? item.x);
+      const y = reduced ? item.y : (motion?.y ?? item.y);
       drawAgent(
         context,
-        { ...item, x: current.x, y: current.y },
+        { ...item, x, y },
         palette,
         timeOfDay,
-        { selectedKey, hoveredKey: hoveredKeyRef.current, showLabels, labelsOnlyForFocused },
+        {
+          selectedKey,
+          hoveredKey: hoveredKeyRef.current,
+          showLabels,
+          labelsOnlyForFocused,
+          moving: motion?.moving ?? false,
+          facing: motion?.facing ?? 1,
+        },
         performance.now(),
         art,
       );
@@ -363,11 +456,13 @@ export function ChispaHome({
   }, []);
 
   const pickAt = useCallback((point: { x: number; y: number }): PlacedAgent | null => {
-    const positions = positionsRef.current;
+    const motions = motionsRef.current;
     const candidates = [...placedRef.current].reverse();
     for (const item of candidates) {
-      const current = positions.get(item.key) ?? { x: item.x, y: item.y };
-      const box = agentBounds(current);
+      const motion = motions.get(item.key);
+      const x = motion?.x ?? item.x;
+      const y = motion?.y ?? item.y;
+      const box = agentBounds({ ...item, x, y });
       if (point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h) {
         return item;
       }

@@ -1,4 +1,5 @@
 import type { VisualizerAgent, VisualizerStatus } from "@/lib/visualizers/types";
+import type { MotionObstacle } from "./motion";
 
 export type ZoneId = "desk" | "kitchen" | "servers" | "errors" | "garden";
 
@@ -16,6 +17,10 @@ export interface SceneZone {
   rect: ZoneRect;
   /** World-space anchor of the room label. */
   labelAt: { x: number; y: number };
+  /** Floor area agents may walk on (inset from the room rect). */
+  walkArea: ZoneRect;
+  /** Furniture rects baked into the room art that agents must walk around. */
+  obstacles: MotionObstacle[];
 }
 
 /** Scene world size in logical units (the canvas scales this to its container). */
@@ -32,30 +37,57 @@ export const ZONES: readonly SceneZone[] = [
     status: "working",
     rect: { x: 60, y: 300, w: 420, h: 260 },
     labelAt: { x: 340, y: 548 },
+    walkArea: { x: 68, y: 308, w: 404, h: 244 },
+    // Desk image sits in the middle-top of the studio; strips around/below it stay walkable.
+    obstacles: [{ x: 95, y: 330, w: 250, h: 170 }],
   },
   {
     id: "kitchen",
     status: "idle",
     rect: { x: 500, y: 300, w: 400, h: 250 },
     labelAt: { x: 780, y: 538 },
+    walkArea: { x: 512, y: 312, w: 376, h: 226 },
+    // Sofa (lower part reaches into the room) and coffee table/machine.
+    obstacles: [
+      { x: 670, y: 144, w: 256, h: 256 },
+      { x: 690, y: 400, w: 150, h: 150 },
+    ],
   },
   {
     id: "servers",
     status: "waiting",
     rect: { x: 900, y: 380, w: 350, h: 310 },
     labelAt: { x: 1100, y: 678 },
+    walkArea: { x: 912, y: 392, w: 326, h: 286 },
+    // Plant pot in the corner leaves the rest of the floor open.
+    obstacles: [{ x: 928, y: 463, w: 115, h: 115 }],
   },
   {
     id: "errors",
     status: "error",
     rect: { x: 900, y: 60, w: 350, h: 240 },
     labelAt: { x: 1100, y: 288 },
+    walkArea: { x: 912, y: 72, w: 326, h: 216 },
+    // Server racks, warning board and cabinets along the back wall.
+    obstacles: [
+      { x: 925, y: 90, w: 120, h: 150 },
+      { x: 1055, y: 105, w: 90, h: 70 },
+      { x: 1150, y: 85, w: 125, h: 150 },
+    ],
   },
   {
     id: "garden",
     status: "offline",
     rect: { x: 20, y: 40, w: 430, h: 250 },
     labelAt: { x: 330, y: 278 },
+    walkArea: { x: 28, y: 48, w: 414, h: 234 },
+    // Bookshelf, side table, plant and wall poster.
+    obstacles: [
+      { x: 0, y: 40, w: 220, h: 230 },
+      { x: 290, y: 120, w: 90, h: 100 },
+      { x: 175, y: 150, w: 90, h: 90 },
+      { x: 200, y: 25, w: 110, h: 100 },
+    ],
   },
 ];
 

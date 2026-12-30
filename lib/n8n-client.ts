@@ -2,24 +2,26 @@ const N8N_API_URL = process.env.N8N_API_URL || 'https://n8n.brainmatic.co'
 const N8N_API_KEY = process.env.N8N_API_KEY || ''
 const BASE = `${N8N_API_URL}/api/v1`
 const CACHE_TTL = 30_000
+/** Executions change every second: short TTL so live visualizers see fresh runs. */
+const EXECUTIONS_CACHE_TTL = 3_000
 
-let cache: Record<string, { data: any; ts: number }> = {}
+let cache: Record<string, { data: any; ts: number; ttl: number }> = {}
 
 function cacheGet<T>(key: string): T | null {
   const entry = cache[key]
-  if (entry && Date.now() - entry.ts < CACHE_TTL) return entry.data as T
+  if (entry && Date.now() - entry.ts < entry.ttl) return entry.data as T
   return null
 }
 
-function cacheSet(key: string, data: any) {
-  cache[key] = { data, ts: Date.now() }
+function cacheSet(key: string, data: any, ttl: number = CACHE_TTL) {
+  cache[key] = { data, ts: Date.now(), ttl }
 }
 
 export function invalidateCache() {
   cache = {}
 }
 
-async function n8nFetch<T>(path: string, options?: RequestInit, cacheKey?: string): Promise<T> {
+async function n8nFetch<T>(path: string, options?: RequestInit, cacheKey?: string, cacheTtl: number = CACHE_TTL): Promise<T> {
   if (cacheKey) {
     const cached = cacheGet<T>(cacheKey)
     if (cached) return cached
@@ -41,7 +43,7 @@ async function n8nFetch<T>(path: string, options?: RequestInit, cacheKey?: strin
   }
 
   const data = await res.json()
-  if (cacheKey) cacheSet(cacheKey, data)
+  if (cacheKey) cacheSet(cacheKey, data, cacheTtl)
   return data as T
 }
 
@@ -102,7 +104,12 @@ export async function fetchExecutions(workflowId?: string, limit = 50): Promise<
   const params = new URLSearchParams()
   if (workflowId) params.set('workflowId', workflowId)
   params.set('limit', String(limit))
-  const execs = await n8nFetch<{ data: Execution[] }>(`/executions?${params}`, undefined, `execs-${workflowId || 'all'}`)
+  const execs = await n8nFetch<{ data: Execution[] }>(
+    `/executions?${params}`,
+    undefined,
+    `execs-${workflowId || 'all'}-${limit}`,
+    EXECUTIONS_CACHE_TTL,
+  )
   return execs.data || []
 }
 
