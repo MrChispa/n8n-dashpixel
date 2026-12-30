@@ -12,6 +12,7 @@ import {
 } from "react";
 import type { VisualizerAgent, VisualizerMetrics } from "@/lib/visualizers/types";
 import { AgentDetailPanel } from "./AgentDetailPanel";
+import { emptyVisualizerArt, loadVisualizerArt, type VisualizerArt } from "./assets";
 import { MetricsBar } from "./MetricsBar";
 import { defaultLabels, zoneLabelKey, statusLabelKey, type ChispaHomeLabels } from "./labels";
 import { agentBounds, drawAgent, drawAmbient, drawBackground } from "./renderer";
@@ -77,10 +78,22 @@ export function ChispaHome({
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(initialTimeOfDay);
   const [showLabels, setShowLabels] = useState(true);
+  const [art, setArt] = useState<VisualizerArt>(() => emptyVisualizerArt());
 
   useEffect(() => {
     setTimeOfDay(initialTimeOfDay);
   }, [initialTimeOfDay]);
+
+  // Load the baked art once; the state update repaints the scene when it lands.
+  useEffect(() => {
+    let active = true;
+    void loadVisualizerArt().then((loaded) => {
+      if (active) setArt(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -149,11 +162,11 @@ export function ChispaHome({
       context.clearRect(0, 0, pixelWidth, pixelHeight);
       const scale = pixelWidth / SCENE_WIDTH;
       context.setTransform(scale, 0, 0, scale, 0, 0);
-      drawBackground(context, palette, timeOfDayRef.current, zoneLabels);
+      drawBackground(context, palette, timeOfDayRef.current, zoneLabels, art);
       backgroundRef.current = offscreen;
       return offscreen;
     },
-    [palette, zoneLabels],
+    [palette, zoneLabels, art],
   );
 
   useEffect(() => {
@@ -184,7 +197,7 @@ export function ChispaHome({
       if (background) context.drawImage(background, 0, 0);
 
       context.setTransform(scale, 0, 0, scale, 0, 0);
-      drawAmbient(context, palette, { time, timeOfDay: timeOfDayRef.current });
+      drawAmbient(context, palette, { time, timeOfDay: timeOfDayRef.current }, art);
 
       const positions = positionsRef.current;
       const items = [...placedRef.current].sort((a, b) => (positions.get(a.key)?.y ?? a.y) - (positions.get(b.key)?.y ?? b.y));
@@ -207,6 +220,7 @@ export function ChispaHome({
             showLabels: showLabelsRef.current,
           },
           time,
+          art,
         );
       }
     };
@@ -235,7 +249,7 @@ export function ChispaHome({
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     };
-  }, [palette, paintBackground]);
+  }, [art, palette, paintBackground]);
 
   // Repaint a static frame when data or toggles change (also covers reduced motion).
   useEffect(() => {
@@ -259,9 +273,10 @@ export function ChispaHome({
         timeOfDay,
         { selectedKey, hoveredKey: hoveredKeyRef.current, showLabels },
         performance.now(),
+        art,
       );
     }
-  }, [placed, selectedKey, showLabels, timeOfDay, palette, paintBackground]);
+  }, [art, placed, selectedKey, showLabels, timeOfDay, palette, paintBackground]);
 
   const worldFromEvent = useCallback(
     (event: ReactMouseEvent<HTMLCanvasElement> | ReactPointerEvent<HTMLCanvasElement>) => {

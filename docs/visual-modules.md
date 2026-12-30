@@ -29,7 +29,7 @@ The dashboard already has a working `/pixel-office` visualizer and shared n8n da
 - Agents show only the flow name above the sprite (never the id), plus a status bubble and current tool pill.
 - Click a sprite or use the keyboard roster to open the detail panel (state, counters, tool, message, tags, workflow link when the adapter provides `metadata.workflowUrl`).
 - Day/night toggle follows the dashboard theme and can be switched manually; label toggle available.
-- All art is procedural; no assets from Star-Office-UI (their assets are non-commercial) were copied.
+- All art was procedural until the Star-Office-UI asset pass: the renderer is now hybrid and draws image assets from `public/visualizers/chispahome/` (`room.webp`, `guest-1..6.webp`, `star.webp`) with the procedural renderer as fallback. Those images come from Star-Office-UI (art assets non-commercial only) and LimeZu (free pack, attribution required); committed by owner decision, to be replaced asset by asset. Source, license and swap procedure: `public/visualizers/chispahome/NOTICE.md`.
 
 ## Remaining directions
 1. **Cyber / Hacker SOC** — terminal-style module; dark CRT/HUD, live execution stream, agent matrix, alerts; references: SifreleNet/ui-kit (MIT), React Bits effects (MIT + Commons Clause), avoid AGPL Minerva code. Fast to build.

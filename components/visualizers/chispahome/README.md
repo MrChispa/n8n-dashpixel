@@ -123,8 +123,28 @@ const mastraDataSource: VisualizerDataSource = {
 - Static house art is painted once into an offscreen canvas; each frame blits it and draws
   only agents. `prefers-reduced-motion` switches to a static single-frame render.
 
-## Licensing
+## Art assets and licensing
 
-Everything in this folder is original procedural art authored for this project. No assets
-from Star-Office-UI (or any other visualizer) are copied or bundled: Star-Office-UI's code is
-MIT but its art assets are non-commercial, so it was used only as mood/layout inspiration.
+The renderer is **hybrid**: it draws baked image assets when they load and falls
+back to the procedural renderer (original code-drawn art) when a file is missing.
+All image files live in `public/visualizers/chispahome/` and are described in
+`public/visualizers/chispahome/NOTICE.md`:
+
+- `room.webp`: 1280x720 composite room background (library nook, desk studio,
+  breakroom with sofa + coffee corner, server/error corner, bed room).
+- `guest-1.webp` … `guest-6.webp`: 128x64 character spritesheets (4x2 frames of 32x32).
+- `star.webp`: optional idle character.
+
+The manifest in `assets.ts` is the single place listing those files, so each
+asset can be replaced one by one with original art: same path, same frame
+geometry, no code change.
+
+License status: the code in this folder is original to this repository (MIT).
+The current image files come from **Star-Office-UI** (code MIT, art assets
+**non-commercial only**) and LimeZu's free *Animated Mini Characters 2*
+(attribution required). They were committed by explicit owner decision for
+personal use in a public MIT repo + BrainMatic deployment, which contradicts
+the upstream terms; the plan of record is to replace them asset by asset.
+Removing them reverts the visualizer to fully original procedural art.
+`public/visualizers/chispahome/NOTICE.md` has the full attribution and the
+replacement procedure.

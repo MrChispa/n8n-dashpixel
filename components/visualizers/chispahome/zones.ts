@@ -19,39 +19,43 @@ export interface SceneZone {
 }
 
 /** Scene world size in logical units (the canvas scales this to its container). */
-export const SCENE_WIDTH = 640;
-export const SCENE_HEIGHT = 360;
+export const SCENE_WIDTH = 1280;
+export const SCENE_HEIGHT = 720;
 
+/**
+ * Room rects are anchored to the composed 1280x720 room art so the baked
+ * background and the procedural fallback share the same layout.
+ */
 export const ZONES: readonly SceneZone[] = [
   {
     id: "desk",
     status: "working",
-    rect: { x: 40, y: 104, w: 252, h: 80 },
-    labelAt: { x: 52, y: 118 },
+    rect: { x: 60, y: 300, w: 420, h: 260 },
+    labelAt: { x: 72, y: 316 },
   },
   {
     id: "kitchen",
     status: "idle",
-    rect: { x: 308, y: 104, w: 288, h: 80 },
-    labelAt: { x: 320, y: 118 },
+    rect: { x: 500, y: 300, w: 400, h: 250 },
+    labelAt: { x: 512, y: 316 },
   },
   {
     id: "servers",
     status: "waiting",
-    rect: { x: 40, y: 196, w: 250, h: 88 },
-    labelAt: { x: 52, y: 210 },
+    rect: { x: 900, y: 380, w: 350, h: 310 },
+    labelAt: { x: 912, y: 396 },
   },
   {
     id: "errors",
     status: "error",
-    rect: { x: 308, y: 196, w: 288, h: 88 },
-    labelAt: { x: 320, y: 210 },
+    rect: { x: 900, y: 60, w: 350, h: 240 },
+    labelAt: { x: 912, y: 76 },
   },
   {
     id: "garden",
     status: "offline",
-    rect: { x: 24, y: 306, w: 592, h: 42 },
-    labelAt: { x: 40, y: 320 },
+    rect: { x: 20, y: 40, w: 430, h: 250 },
+    labelAt: { x: 32, y: 56 },
   },
 ];
 
@@ -71,22 +75,27 @@ export function zoneById(id: ZoneId): SceneZone {
   return ZONES.find((zone) => zone.id === id) ?? ZONES[0];
 }
 
-const SLOT_SPACING_X = 26;
-const SLOT_SPACING_Y = 22;
+const SLOT_SPACING_X = 44;
+const SLOT_SPACING_Y = 40;
+/** First slot sits inset from the room's top-left corner (label + sprite space). */
+const SLOT_OFFSET_X = 30;
+const SLOT_OFFSET_Y = 54;
+const SLOT_MARGIN = 16;
 
 /**
  * Deterministic slot inside a zone rect. Agents are laid out on a grid that
  * wraps inside the room; the slot index is the agent's order inside its zone.
  */
 export function slotForIndex(zone: SceneZone, index: number): { x: number; y: number } {
-  const usableWidth = Math.max(zone.rect.w - 11, SLOT_SPACING_X);
+  const usableWidth = Math.max(zone.rect.w - SLOT_OFFSET_X - SLOT_MARGIN, SLOT_SPACING_X);
   const columns = Math.max(1, Math.floor(usableWidth / SLOT_SPACING_X));
   const column = index % columns;
   const row = Math.floor(index / columns);
-  const x = zone.rect.x + 18 + column * SLOT_SPACING_X;
-  const maxRows = Math.max(1, Math.floor(zone.rect.h / SLOT_SPACING_Y));
-  const wrappedRow = row % maxRows;
-  const y = zone.rect.y + 30 + wrappedRow * SLOT_SPACING_Y;
+  const x = zone.rect.x + SLOT_OFFSET_X + column * SLOT_SPACING_X;
+  const usableHeight = Math.max(zone.rect.h - SLOT_OFFSET_Y - SLOT_MARGIN, SLOT_SPACING_Y);
+  const rows = Math.max(1, Math.floor(usableHeight / SLOT_SPACING_Y));
+  const wrappedRow = row % rows;
+  const y = zone.rect.y + SLOT_OFFSET_Y + wrappedRow * SLOT_SPACING_Y;
   return { x, y };
 }
 
