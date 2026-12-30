@@ -38,6 +38,9 @@ Feature branch work for `dashn8n`. Specs are verbatim quotes from `docs/agent-pr
   > Hacer commits claros en el repo (por ejemplo `feat: add modular visualizer registry`, `feat: add ChispaHome visualizer`) sin hacer push ni deploy a producción salvo que el usuario lo pida explícitamente.
 - **S8 — remove the prompt file**
   > luego borra ese archivo de ese prompt
+- **S9 — Star-Office-UI art (user decision, L4)**
+  > luego de tener todo eso funcionando correctametne cambiamos asset por asset hasta tener los nuestros
+  Assets de Star-Office-UI commiteados en `public/visualizers/chispahome/` (fondo compuesto `room.webp`, `guest-1..6.webp`, `star.webp`), renderer híbrido con fallback procedural, y NOTICE con atribución. Cada asset debe poder reemplazarse por uno propio tocando un solo archivo del manifiesto.
 
 ## Tasks
 
@@ -48,6 +51,7 @@ Feature branch work for `dashn8n`. Specs are verbatim quotes from `docs/agent-pr
 - T5 — S7: `pnpm build` + local smoke test of `/pixel-office` and `/chispa-home`. — done (evidence in L3)
 - T6 — S7: work-unit commits on feature branch (no push). — done, 7 commits on `feat/chispahome-visualizers`
 - T7 — S8: delete `docs/agent-prompt-chispahome.md`. — done, `530914a`
+- T10 — S9: hybrid canvas art (image background + guest sprites) with procedural fallback, new 1280x720 zone layout, NOTICE + attribution docs.
 
 ## Log
 
@@ -56,3 +60,5 @@ Feature branch work for `dashn8n`. Specs are verbatim quotes from `docs/agent-pr
 - **L3** (evidence, slice boundaries): commit slices — `06e3875` (552 lines, data layer + contract doc, over the ~400 target), `4bc7cac` (registry + switcher + i18n), `e4304a0` (palette/zones/labels), `8545909` (renderer), `1eb071d` (component), `c6280da` (route + READMEs + AGENTS/docs), `530914a` (prompt removal + gitignore + tracking).
   Checks: `pnpm build` green (TypeScript + 14 routes, incl. `/chispa-home`, `/pixel-office`); `pnpm start` smoke: `/pixel-office` 200, `/chispa-home` 200, `/` 200; lightpanda on `/chispa-home` renders canvas 1920x1080 + metrics + switcher, no console errors (only real API `n8n API 401` banner because no local `N8N_API_KEY`); lightpanda on `/pixel-office` loads 2 canvases and switches localStorage `visualizer-mode` `pixel-office` → `chispa-home`; node strip-types check of `mapN8nToSnapshot` + `placeAgents`: working→desk, waiting→servers, error→errors, offline→garden, unique placements.
   Not verified: visual pixel rendering was not screenshot-checked (Playwright chromium is not installed; lightpanda does not render pixels).
+- **L4** (user, verbatim): "revisa q ya quedo mergeado y desplegado, pero ahora necesito q revises y dejes los asset almenos iguales o parecidos en chispahome a lo q se usa aqui en https://github.com/ringhyacinth/Star-Office-UI , me gusta mucho su estetica y todo y podemos usar los assets ya q es para uso personal, y me parece q esta mas lindo y mejor q como se ve actualmente, revisa y dime q piensas"
+- **L5** (user, verbatim): "luego de tener todo eso funcionando correctametne cambiamos asset por asset hasta tener los nuestros" — user picked option 4 (commit Star-Office-UI assets) accepting the non-commercial license conflict (public MIT repo + BrainMatic deployment).
