@@ -3,8 +3,11 @@ FROM node:22-alpine AS builder
 
 WORKDIR /app
 
+COPY package.json pnpm-lock.yaml ./
+RUN npm install -g pnpm@12.31.0 && pnpm install --frozen-lockfile
+
 COPY . .
-RUN npm install && npm run build
+RUN pnpm build
 
 # Production stage
 FROM node:22-alpine AS runner

@@ -94,7 +94,7 @@ Todas las llamadas a la API de n8n pasan por un `lib/n8n-client.ts` compartido q
 2. Click en **"Create API Key"**
 3. Dale un nombre (ej. "dashpixel-dashboard")
 4. Copia la key generada
-5. La key tiene acceso a: workflows, ejecuciones, credenciales, tags
+5. La key debe tener los scopes de solo lectura: `workflow:list`, `workflow:read`, `execution:list`, `credential:list`, `tag:list`
 
 ## Inicio Rápido
 
@@ -108,10 +108,10 @@ cp .env.example .env
 nano .env   # Completar N8N_API_URL y N8N_API_KEY
 
 # Instalar dependencias
-npm install
+pnpm install
 
 # Iniciar servidor de desarrollo
-npm run start
+ppnpm start
 ```
 
 Abrir [http://localhost:3000](http://localhost:3000) en el navegador.
@@ -136,8 +136,8 @@ Coolify detecta automáticamente proyectos Next.js. Dos opciones:
 
 1. Crear un recurso **"Next.js"** en Coolify
 2. Configurar:
-   - **Build Command**: `npm run build`
-   - **Start Command**: `npm run start`
+   - **Build Command**: `pnpm build`
+   - **Start Command**: `ppnpm start`
    - **Port**: `3000`
 3. Agregar variables de entorno (`N8N_API_URL`, `N8N_API_KEY`)
 4. Deploy
@@ -196,19 +196,19 @@ sudo apt install -y nodejs
 # Copiar env e instalar
 cp .env.example .env
 nano .env   # Completar valores
-npm install
+pnpm install
 
 # Build
-npm run build
+pnpm build
 
 # Iniciar con PM2 (recomendado para producción)
-npm install -g pm2
-pm2 start npm --name "dashpixel" -- start
+pnpm add -g pm2
+pm2 start pnpm --name "dashpixel" -- start
 pm2 save
 pm2 startup
 
 # O probar directamente
-npm start
+pnpm start
 ```
 
 ### Usar con otra instancia de n8n

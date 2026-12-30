@@ -53,8 +53,8 @@ Coolify auto-detects Next.js projects. Two options:
 
 1. Create a new **"Next.js"** resource in Coolify
 2. Set:
-   - **Build Command**: `npm run build`
-   - **Start Command**: `npm run start`
+   - **Build Command**: `pnpm build`
+   - **Start Command**: `ppnpm start`
    - **Port**: `3000`
 3. Add environment variables (`N8N_API_URL`, `N8N_API_KEY`)
 4. Deploy
@@ -118,19 +118,19 @@ sudo apt install -y nodejs
 # Copy env and install
 cp .env.example .env
 nano .env   # Fill in your values
-npm install
+pnpm install
 
 # Build
-npm run build
+pnpm build
 
 # Start with PM2 (recommended for production)
-npm install -g pm2
-pm2 start npm --name "brainmatic" -- start
+pnpm add -g pm2
+pm2 start pnpm --name "brainmatic" -- start
 pm2 save
 pm2 startup
 
 # Or test directly
-npm start
+pnpm start
 ```
 
 ---
