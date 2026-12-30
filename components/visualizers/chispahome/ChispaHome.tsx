@@ -1,0 +1,435 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import type { VisualizerAgent, VisualizerMetrics } from "@/lib/visualizers/types";
+import { AgentDetailPanel } from "./AgentDetailPanel";
+import { MetricsBar } from "./MetricsBar";
+import { defaultLabels, zoneLabelKey, statusLabelKey, type ChispaHomeLabels } from "./labels";
+import { agentBounds, drawAgent, drawAmbient, drawBackground } from "./renderer";
+import {
+  defaultChispaHomePalette,
+  type ChispaHomePalette,
+  type TimeOfDay,
+} from "./theme";
+import { SCENE_HEIGHT, SCENE_WIDTH, ZONES, placeAgents, type PlacedAgent } from "./zones";
+
+export interface ChispaHomeProps {
+  /** Normalized agents — the only data the visualizer renders. */
+  agents: VisualizerAgent[];
+  metrics?: VisualizerMetrics;
+  /** Optional selection callback (host can open its own detail view). */
+  onSelectAgent?: (agent: VisualizerAgent | null) => void;
+  /** Optional link builder, e.g. open the workflow in n8n. */
+  getAgentHref?: (agent: VisualizerAgent) => string | undefined;
+  labels?: Partial<ChispaHomeLabels>;
+  palette?: Partial<ChispaHomePalette>;
+  initialTimeOfDay?: TimeOfDay;
+  loading?: boolean;
+  className?: string;
+}
+
+interface Position {
+  x: number;
+  y: number;
+}
+
+const MAX_DPR = 2;
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+export function ChispaHome({
+  agents,
+  metrics = {},
+  onSelectAgent,
+  getAgentHref,
+  labels: labelOverrides,
+  palette: paletteOverrides,
+  initialTimeOfDay = "night",
+  loading = false,
+  className,
+}: ChispaHomeProps) {
+  const labels = useMemo<ChispaHomeLabels>(() => ({ ...defaultLabels, ...labelOverrides }), [labelOverrides]);
+  const palette = useMemo<ChispaHomePalette>(
+    () => ({
+      ...defaultChispaHomePalette,
+      ...paletteOverrides,
+      day: { ...defaultChispaHomePalette.day, ...paletteOverrides?.day },
+      night: { ...defaultChispaHomePalette.night, ...paletteOverrides?.night },
+      status: { ...defaultChispaHomePalette.status, ...paletteOverrides?.status },
+      agentColors: paletteOverrides?.agentColors ?? defaultChispaHomePalette.agentColors,
+    }),
+    [paletteOverrides],
+  );
+
+  const placed = useMemo(() => placeAgents(agents), [agents]);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(initialTimeOfDay);
+  const [showLabels, setShowLabels] = useState(true);
+
+  useEffect(() => {
+    setTimeOfDay(initialTimeOfDay);
+  }, [initialTimeOfDay]);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const backgroundRef = useRef<HTMLCanvasElement | null>(null);
+  const positionsRef = useRef<Map<string, Position>>(new Map());
+  const hoveredKeyRef = useRef<string | null>(null);
+  const placedRef = useRef<PlacedAgent[]>(placed);
+  const selectedRef = useRef<string | null>(null);
+  const showLabelsRef = useRef(showLabels);
+  const timeOfDayRef = useRef(timeOfDay);
+  const rafRef = useRef<number | null>(null);
+
+  placedRef.current = placed;
+  selectedRef.current = selectedKey;
+  showLabelsRef.current = showLabels;
+  timeOfDayRef.current = timeOfDay;
+
+  const zoneLabels = useMemo(
+    () =>
+      ZONES.reduce<Record<string, string>>((accumulator, zone) => {
+        accumulator[zone.id] = labels[zoneLabelKey[zone.id]];
+        return accumulator;
+      }, {}),
+    [labels],
+  );
+
+  const selectedAgent = useMemo(
+    () => placed.find((item) => item.key === selectedKey)?.agent ?? null,
+    [placed, selectedKey],
+  );
+
+  const select = useCallback(
+    (agent: VisualizerAgent | null) => {
+      setSelectedKey(agent ? (placedRef.current.find((item) => item.agent === agent)?.key ?? null) : null);
+      onSelectAgent?.(agent);
+    },
+    [onSelectAgent],
+  );
+
+  /** Keeps the animated positions in sync without restarting the render loop. */
+  useEffect(() => {
+    const positions = positionsRef.current;
+    const nextKeys = new Set(placed.map((item) => item.key));
+    for (const key of Array.from(positions.keys())) {
+      if (!nextKeys.has(key)) positions.delete(key);
+    }
+    // Reduced motion renders static frames, so the position map must jump to the
+    // target slot instead of easing towards it.
+    const snap = prefersReducedMotion();
+    for (const item of placed) {
+      if (snap || !positions.has(item.key)) positions.set(item.key, { x: item.x, y: item.y });
+    }
+  }, [placed]);
+
+  // Background is redrawn only when the palette, time of day or canvas size changes.
+  const paintBackground = useCallback(
+    (pixelWidth: number, pixelHeight: number) => {
+      const offscreen = backgroundRef.current ?? document.createElement("canvas");
+      if (offscreen.width !== pixelWidth || offscreen.height !== pixelHeight) {
+        offscreen.width = pixelWidth;
+        offscreen.height = pixelHeight;
+      }
+      const context = offscreen.getContext("2d");
+      if (!context) return null;
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, pixelWidth, pixelHeight);
+      const scale = pixelWidth / SCENE_WIDTH;
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      drawBackground(context, palette, timeOfDayRef.current, zoneLabels);
+      backgroundRef.current = offscreen;
+      return offscreen;
+    },
+    [palette, zoneLabels],
+  );
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
+
+    const reducedMotion = prefersReducedMotion();
+    let disposed = false;
+
+    const resize = () => {
+      const width = Math.max(320, Math.round(container.clientWidth));
+      const scale = Math.min(MAX_DPR, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round((width * (SCENE_HEIGHT / SCENE_WIDTH)) * scale);
+      paintBackground(canvas.width, canvas.height);
+      drawFrame(performance.now());
+    };
+
+    const drawFrame = (time: number) => {
+      const context = canvas.getContext("2d");
+      if (!context || canvas.width === 0) return;
+      const background = backgroundRef.current ?? paintBackground(canvas.width, canvas.height);
+      const scale = canvas.width / SCENE_WIDTH;
+
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      if (background) context.drawImage(background, 0, 0);
+
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      drawAmbient(context, palette, { time, timeOfDay: timeOfDayRef.current });
+
+      const positions = positionsRef.current;
+      const items = [...placedRef.current].sort((a, b) => (positions.get(a.key)?.y ?? a.y) - (positions.get(b.key)?.y ?? b.y));
+
+      for (const item of items) {
+        const current = positions.get(item.key) ?? { x: item.x, y: item.y };
+        if (!reducedMotion) {
+          current.x += (item.x - current.x) * 0.16;
+          current.y += (item.y - current.y) * 0.16;
+          positions.set(item.key, current);
+        }
+        drawAgent(
+          context,
+          { ...item, x: current.x, y: current.y },
+          palette,
+          timeOfDayRef.current,
+          {
+            selectedKey: selectedRef.current,
+            hoveredKey: hoveredKeyRef.current,
+            showLabels: showLabelsRef.current,
+          },
+          time,
+        );
+      }
+    };
+
+    const loop = (time: number) => {
+      if (disposed) return;
+      drawFrame(time);
+      rafRef.current = requestAnimationFrame(loop);
+    };
+
+    resize();
+
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => resize()) : null;
+    observer?.observe(container);
+
+    if (reducedMotion) {
+      // Static rendering: only repaint when state changes (handled by the effects below).
+      drawFrame(0);
+    } else {
+      rafRef.current = requestAnimationFrame(loop);
+    }
+
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    };
+  }, [palette, paintBackground]);
+
+  // Repaint a static frame when data or toggles change (also covers reduced motion).
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    paintBackground(canvas.width, canvas.height);
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    const background = backgroundRef.current;
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    if (background) context.drawImage(background, 0, 0);
+    const scale = canvas.width / SCENE_WIDTH;
+    context.setTransform(scale, 0, 0, scale, 0, 0);
+    for (const item of placedRef.current) {
+      const current = positionsRef.current.get(item.key) ?? { x: item.x, y: item.y };
+      drawAgent(
+        context,
+        { ...item, x: current.x, y: current.y },
+        palette,
+        timeOfDay,
+        { selectedKey, hoveredKey: hoveredKeyRef.current, showLabels },
+        performance.now(),
+      );
+    }
+  }, [placed, selectedKey, showLabels, timeOfDay, palette, paintBackground]);
+
+  const worldFromEvent = useCallback(
+    (event: ReactMouseEvent<HTMLCanvasElement> | ReactPointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * SCENE_WIDTH;
+    const y = ((event.clientY - rect.top) / rect.height) * SCENE_HEIGHT;
+    return { x, y };
+  }, []);
+
+  const pickAt = useCallback((point: { x: number; y: number }): PlacedAgent | null => {
+    const positions = positionsRef.current;
+    const candidates = [...placedRef.current].reverse();
+    for (const item of candidates) {
+      const current = positions.get(item.key) ?? { x: item.x, y: item.y };
+      const box = agentBounds(current);
+      if (point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h) {
+        return item;
+      }
+    }
+    return null;
+  }, []);
+
+  const onPointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLCanvasElement>) => {
+      const point = worldFromEvent(event);
+      if (!point) return;
+      const hit = pickAt(point);
+      hoveredKeyRef.current = hit?.key ?? null;
+      const canvas = canvasRef.current;
+      if (canvas) canvas.style.cursor = hit ? "pointer" : "default";
+    },
+    [pickAt, worldFromEvent],
+  );
+
+  const onClick = useCallback(
+    (event: ReactMouseEvent<HTMLCanvasElement>) => {
+      const point = worldFromEvent(event);
+      if (!point) return;
+      const hit = pickAt(point);
+      select(hit?.agent ?? null);
+    },
+    [pickAt, select, worldFromEvent],
+  );
+
+  const onKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLCanvasElement>) => {
+      if (placed.length === 0) return;
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+      event.preventDefault();
+      const currentIndex = placed.findIndex((item) => item.key === selectedKey);
+      const delta = event.key === "ArrowRight" ? 1 : -1;
+      const nextIndex = currentIndex === -1 ? 0 : (currentIndex + delta + placed.length) % placed.length;
+      select(placed[nextIndex].agent);
+    },
+    [placed, select, selectedKey],
+  );
+
+  const href = selectedAgent ? getAgentHref?.(selectedAgent) : undefined;
+
+  return (
+    <div className={`flex flex-col gap-3 ${className ?? ""}`}>
+      <MetricsBar metrics={metrics} labels={labels} loading={loading} />
+
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div
+          ref={containerRef}
+          className="relative overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)]"
+        >
+          <canvas
+            ref={canvasRef}
+            tabIndex={0}
+            role="img"
+            aria-label={labels.sceneLabel}
+            onPointerMove={onPointerMove}
+            onPointerLeave={() => {
+              hoveredKeyRef.current = null;
+            }}
+            onClick={onClick}
+            onKeyDown={onKeyDown}
+            className="block w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)]"
+            style={{ aspectRatio: `${SCENE_WIDTH} / ${SCENE_HEIGHT}` }}
+          />
+
+          <div className="absolute right-2 top-2 flex gap-1">
+            <button
+              type="button"
+              onClick={() => setTimeOfDay((value) => (value === "night" ? "day" : "night"))}
+              aria-label={timeOfDay === "night" ? labels.day : labels.night}
+              className="rounded-md border border-[var(--border)] bg-[var(--card)]/85 px-2 py-1 text-[11px] text-[var(--text)] backdrop-blur hover:border-[var(--accent)]/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+            >
+              {timeOfDay === "night" ? `☀ ${labels.day}` : `☾ ${labels.night}`}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowLabels((value) => !value)}
+              aria-pressed={showLabels}
+              aria-label={labels.labelToggle}
+              className={`rounded-md border px-2 py-1 text-[11px] backdrop-blur focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] ${
+                showLabels
+                  ? "border-[var(--accent)]/40 bg-[var(--accent)]/14 text-[var(--accent)]"
+                  : "border-[var(--border)] bg-[var(--card)]/85 text-[var(--text-muted)]"
+              }`}
+            >
+              🏷
+            </button>
+          </div>
+
+          {agents.length === 0 && (
+            <div className="absolute inset-0 flex items-center justify-center bg-[var(--bg)]/55 p-4 text-center text-xs text-[var(--text-muted)]">
+              {labels.noAgents}
+            </div>
+          )}
+        </div>
+
+        <aside className="flex min-h-0 flex-col gap-3">
+          <AgentDetailPanel agent={selectedAgent} labels={labels} href={href} />
+
+          <section
+            className="rounded-xl border border-[var(--border)] bg-[var(--card)]/60 p-2"
+            aria-label={labels.roster}
+          >
+            <div className="flex items-center justify-between px-1 pb-1">
+              <span className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                {labels.roster}
+              </span>
+              <span className="text-[11px] tabular-nums text-[var(--text-muted)]">{agents.length}</span>
+            </div>
+            <ul className="max-h-[320px] space-y-0.5 overflow-y-auto pr-1">
+              {placed.map((item) => {
+                const active = selectedKey === item.key;
+                const color = palette.status[item.status];
+                return (
+                  <li key={item.key}>
+                    <button
+                      type="button"
+                      onClick={() => select(item.agent)}
+                      aria-current={active ? "true" : undefined}
+                      className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] ${
+                        active
+                          ? "bg-[var(--accent)]/14 text-[var(--accent)]"
+                          : "text-[var(--text)] hover:bg-[var(--bg)]"
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 flex-none rounded-full"
+                        style={{ background: color }}
+                      />
+                      <span aria-hidden="true">{item.agent.emoji || "🤖"}</span>
+                      <span className="min-w-0 flex-1 truncate" title={item.agent.name}>
+                        {item.agent.name}
+                      </span>
+                      <span className="flex-none text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                        {labels[statusLabelKey[item.status]]}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="px-1 pt-1 text-[10px] text-[var(--text-muted)]">{labels.selectAgentHint}</p>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+export default ChispaHome;
