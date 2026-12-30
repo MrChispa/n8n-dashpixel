@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { emptySnapshot, type VisualizerDataSource, type VisualizerSnapshot } from "./types";
 
 export interface UseVisualizerDataOptions {
@@ -32,17 +32,22 @@ export function useVisualizerData(
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
-  const inFlight = useRef(false);
 
-  const refresh = useCallback(() => setTick((value) => value + 1), []);
+  const refresh = useCallback(() => {
+    setLoading(true);
+    setTick((value) => value + 1);
+  }, []);
 
   useEffect(() => {
     let disposed = false;
+    // Per-effect guard: a manual refresh re-runs this effect and must start a
+    // fresh load even while a previous request was in flight (it gets aborted).
+    let inFlight = false;
     const controller = new AbortController();
 
     const load = async () => {
-      if (inFlight.current) return;
-      inFlight.current = true;
+      if (inFlight || disposed) return;
+      inFlight = true;
       try {
         const next = await source.load({ signal: controller.signal });
         if (disposed) return;
@@ -52,7 +57,7 @@ export function useVisualizerData(
         if (disposed) return;
         setError(cause instanceof Error ? cause.message : "Failed to load visualizer data");
       } finally {
-        inFlight.current = false;
+        inFlight = false;
         if (!disposed) setLoading(false);
       }
     };

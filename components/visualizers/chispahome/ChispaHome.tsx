@@ -127,8 +127,11 @@ export function ChispaHome({
     for (const key of Array.from(positions.keys())) {
       if (!nextKeys.has(key)) positions.delete(key);
     }
+    // Reduced motion renders static frames, so the position map must jump to the
+    // target slot instead of easing towards it.
+    const snap = prefersReducedMotion();
     for (const item of placed) {
-      if (!positions.has(item.key)) positions.set(item.key, { x: item.x, y: item.y });
+      if (snap || !positions.has(item.key)) positions.set(item.key, { x: item.x, y: item.y });
     }
   }, [placed]);
 
