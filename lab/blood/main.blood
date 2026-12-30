@@ -1,0 +1,98 @@
+namespace bloodlab
+
+const TAU: f32 = 6.2831855
+
+@export("blood_count")
+pub fn blood_count(data: [f32]) -> u32 {
+    (data.len() / 4).to_u32()
+}
+
+@export("blood_init")
+pub fn blood_init(mut data: [f32], width: f32, height: f32) {
+    let n = data.len() / 4
+    let cx = width * 0.5
+    let cy = height * 0.5
+    let max_r = if width < height { width * 0.44 } else { height * 0.44 }
+    for i in 0..n {
+        let fi = i.to_f32()
+        let a = fi * 2.3999632
+        let r = max_r * (0.18 + 0.82 * (std.f32.sin(fi * 1.713 + 0.4) * 0.5 + 0.5))
+        let base = i * 4
+        data[base] = cx + std.f32.cos(a) * r + std.f32.sin(fi * 11.3) * 7.0
+        data[base + 1] = cy + std.f32.sin(a) * r + std.f32.cos(fi * 9.7) * 7.0
+        data[base + 2] = std.f32.cos(a + 1.57) * 14.0
+        data[base + 3] = std.f32.sin(a + 1.57) * 14.0
+    }
+}
+
+@export("blood_step")
+pub fn blood_step(mut data: [f32], time: f32, dt: f32, width: f32, height: f32, mouse_x: f32, mouse_y: f32, mouse_active: f32) {
+    let n = data.len() / 4
+    let cx = width * 0.5
+    let cy = height * 0.5
+    let bound_x = width - 2.0
+    let bound_y = height - 2.0
+    for i in 0..n {
+        let base = i * 4
+        let x = data[base]
+        let y = data[base + 1]
+        let vx = data[base + 2]
+        let vy = data[base + 3]
+
+        let dx = x - cx
+        let dy = y - cy
+        let r2 = dx * dx + dy * dy + 18.0
+
+        // Curl-ish vortex + organic flow
+        let swirl = 5200.0 / r2
+        let fx = -dy * swirl * 0.018 + std.f32.sin(y * 0.013 + time * 0.9) * 26.0
+        let fy = dx * swirl * 0.018 + std.f32.cos(x * 0.011 - time * 0.7) * 26.0
+
+        // Soft pull to the center
+        vx -= dx * 0.06 * dt
+        vy -= dy * 0.06 * dt
+        vx += fx * dt
+        vy += fy * dt
+
+        // Mouse repulsor + swirl
+        if mouse_active > 0.5 {
+            let mx = mouse_x - x
+            let my = mouse_y - y
+            let md2 = mx * mx + my * my + 8.0
+            if md2 < 22000.0 {
+                let force = 5200.0 / md2
+                vx += (-my * 0.5 - mx * 0.22) * force * dt
+                vy += (mx * 0.5 - my * 0.22) * force * dt
+            }
+        }
+
+        // Damping and integration
+        vx *= 0.994
+        vy *= 0.994
+        let nx = x + vx * dt
+        let ny = y + vy * dt
+
+        if nx < 2.0 {
+            data[base] = bound_x
+            vx = -vx * 0.6
+        } else if nx > bound_x {
+            data[base] = 2.0
+            vx = -vx * 0.6
+        } else {
+            data[base] = nx
+        }
+
+        if ny < 2.0 {
+            data[base + 1] = bound_y
+            vy = -vy * 0.6
+        } else if ny > bound_y {
+            data[base + 1] = 2.0
+            vy = -vy * 0.6
+        } else {
+            data[base + 1] = ny
+        }
+
+        data[base + 2] = vx
+        data[base + 3] = vy
+    }
+}

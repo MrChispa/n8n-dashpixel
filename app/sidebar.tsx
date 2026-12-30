@@ -374,6 +374,7 @@ export function Sidebar() {
                           <input type="range" min={0} max={BUGS_MAX} step={1} value={bugsCount}
                             onChange={(e) => onBugCountChange(Number(e.target.value))} className="w-24 accent-[var(--accent)]" />
                         </label>
+                        <Link href="/lab/blood" className="block w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-center text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]/40 hover:text-[var(--accent)]">🩸 Blood Lab</Link>
                       </div>
                     )}
                   </div>
@@ -468,6 +469,7 @@ export function Sidebar() {
                       <input type="range" min={0} max={BUGS_MAX} step={1} value={bugsCount}
                         onChange={(e) => onBugCountChange(Number(e.target.value))} className="w-24 accent-[var(--accent)]" />
                     </label>
+                    <Link href="/lab/blood" className="block w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-center text-xs font-semibold text-[var(--text)] hover:border-[var(--accent)]/40 hover:text-[var(--accent)]">🩸 Blood Lab</Link>
                   </div>
                 )}
               </div>

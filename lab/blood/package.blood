@@ -1,0 +1,4 @@
+Package {
+    name: "bloodlab"
+    ffi: Ffi { symbols: ["blood_init", "blood_step", "blood_count"] }
+}

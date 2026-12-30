@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "blood:build": "sh scripts/build-blood.sh"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.0.0",
