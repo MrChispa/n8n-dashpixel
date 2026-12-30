@@ -74,9 +74,19 @@ interface VisualizerDataSource {
 | `/api/stats-all` | fallback execution/error totals |
 | `/api/gateway-health` | `metrics.health` (`ok`, `status`, `n8nVersion`) |
 
-Status resolution priority (documented in `resolveStatus`):
-`working` (live activity) → `waiting` (execution queued) → `error` (failed execution or triggered
-alert) → `offline` (inactive workflow) → `idle`.
+Status resolution (documented in `resolveStatus`):
+- `offline`: only when the workflow is inactive (`!active`). An active flow that has not run for a
+  while is `idle`, never offline.
+- `working`: a run in flight, or the last run finished within the last 60s
+  (`WORKING_WINDOW_MS` in `/api/agent-activity`), because fast n8n flows are rarely caught as
+  `running`.
+- `waiting`: the latest execution is queued (`waiting`).
+- `error`: only when the **latest** execution failed. Old failures never keep a healthy flow in
+  error; `/api/alerts` feeds only the global metrics.
+- `idle`: everything else (active, quiet).
+
+Pixel Office consumes the same `/api/agent-activity` states, so both visualizers agree:
+`offline` removes the character, `working`/`waiting` animate it, `error` is the last run.
 
 Workers: only executions that are in flight (`running`, `waiting`) become workers —
 both in `/api/agent-activity` (which only emits in-flight `subagents`, with real

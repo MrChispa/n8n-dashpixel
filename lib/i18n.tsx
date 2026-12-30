@@ -25,7 +25,7 @@ const en: Record<string, any> = {
     "nav.bugsOff": "Bugs Off",
     "nav.bugsCount": "Count",
 
-    "visualizers.switcher": "Visualizer",
+    "visualizers.switcher": "Office Visualizer",
     "visualizers.pixelOffice.desc": "Editable pixel office with live flows",
     "visualizers.chispaHome.desc": "Cozy Chispa house with themed rooms",
 

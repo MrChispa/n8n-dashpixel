@@ -4,6 +4,9 @@ import { fetchExecutions, fetchWorkflows } from '@/lib/n8n-client'
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
+/** A finished run still counts as "working" for this window (fast workflows). */
+const WORKING_WINDOW_MS = 60 * 1000
+
 export async function GET() {
   try {
     const [workflows, execs] = await Promise.all([
@@ -23,19 +26,28 @@ export async function GET() {
       const lastExec = wfExecs[0]
       const now = Date.now()
       const lastActive = lastExec?.startedAt ? new Date(lastExec.startedAt).getTime() : 0
-      const timeDiff = lastActive ? now - lastActive : 999999
 
-      let state: 'working' | 'idle' | 'offline'
-      if (wf.active && timeDiff < 5 * 60 * 1000 && lastExec?.status === 'running') state = 'working'
-      else if (wf.active && timeDiff < 30 * 60 * 1000) state = 'idle'
-      else state = 'offline'
+      // A flow is "working" while it has a run in flight OR when its last run
+      // just finished (n8n executions are often too fast to catch as running).
+      // Inactive workflows are the only ones reported as offline: an active
+      // flow that ran an hour ago is idle, not offline.
+      const endedAt = lastExec?.stoppedAt ? new Date(lastExec.stoppedAt).getTime() : 0
+      const lastRunEnd = endedAt || lastActive
+      const inFlight = lastExec?.status === 'running' || lastExec?.status === 'waiting'
+      const recentlyRan = lastRunEnd > 0 && now - lastRunEnd < WORKING_WINDOW_MS
+
+      let state: 'working' | 'waiting' | 'idle' | 'offline'
+      if (!wf.active) state = 'offline'
+      else if (lastExec?.status === 'waiting') state = 'waiting'
+      else if (inFlight || recentlyRan) state = 'working'
+      else state = 'idle'
 
       // Only in-flight runs become "workers": finished executions are history
       // and should not spawn characters in the visualizers.
-      const inFlight = wfExecs
+      const inFlightExecs = wfExecs
         .filter(e => e.status === 'running' || e.status === 'waiting')
         .slice(0, 3)
-      const subagents = inFlight.map(e => ({
+      const subagents = inFlightExecs.map(e => ({
         toolId: e.id,
         label: `${e.mode} · ${e.status}`,
         status: e.status,

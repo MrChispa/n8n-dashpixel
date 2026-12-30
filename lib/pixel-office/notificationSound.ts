@@ -24,7 +24,12 @@ async function loadTracks(): Promise<void> {
     const res = await fetch('/api/pixel-office/tracks')
     const data = await res.json()
     if (Array.isArray(data.tracks) && data.tracks.length > 0) {
+      // The tracks API returns objects ({ name, file }); the player needs URLs.
       bgmTracks = data.tracks
+        .map((track: string | { file?: string; path?: string; src?: string }) =>
+          typeof track === 'string' ? track : track.file || track.path || track.src || '',
+        )
+        .filter((src: string) => src.length > 0)
     }
   } catch {
     // fallback: keep empty, pickNextTrack handles it

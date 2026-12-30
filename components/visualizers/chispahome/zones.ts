@@ -31,31 +31,31 @@ export const ZONES: readonly SceneZone[] = [
     id: "desk",
     status: "working",
     rect: { x: 60, y: 300, w: 420, h: 260 },
-    labelAt: { x: 72, y: 548 },
+    labelAt: { x: 340, y: 548 },
   },
   {
     id: "kitchen",
     status: "idle",
     rect: { x: 500, y: 300, w: 400, h: 250 },
-    labelAt: { x: 512, y: 538 },
+    labelAt: { x: 780, y: 538 },
   },
   {
     id: "servers",
     status: "waiting",
     rect: { x: 900, y: 380, w: 350, h: 310 },
-    labelAt: { x: 912, y: 678 },
+    labelAt: { x: 1100, y: 678 },
   },
   {
     id: "errors",
     status: "error",
     rect: { x: 900, y: 60, w: 350, h: 240 },
-    labelAt: { x: 912, y: 288 },
+    labelAt: { x: 1100, y: 288 },
   },
   {
     id: "garden",
     status: "offline",
     rect: { x: 20, y: 40, w: 430, h: 250 },
-    labelAt: { x: 32, y: 278 },
+    labelAt: { x: 330, y: 278 },
   },
 ];
 
@@ -75,8 +75,8 @@ export function zoneById(id: ZoneId): SceneZone {
   return ZONES.find((zone) => zone.id === id) ?? ZONES[0];
 }
 
-const SLOT_SPACING_X = 96;
-const SLOT_SPACING_Y = 66;
+const SLOT_SPACING_X = 124;
+const SLOT_SPACING_Y = 70;
 /** First slot sits inset from the room's top-left corner (label + sprite space). */
 const SLOT_OFFSET_X = 30;
 const SLOT_OFFSET_Y = 54;

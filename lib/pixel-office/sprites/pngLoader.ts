@@ -160,19 +160,42 @@ export async function loadCharacterPNGs(): Promise<boolean> {
     const CHARACTER_SHEET_WIDTH = 112
     const CHARACTER_SHEET_HEIGHT = 96
 
-    for (let i = 0; i < baseCharacterCount; i++) {
-      const img = await loadImage(`/assets/pixel-office/characters/char_${i}.png`)
-      const sheet = stripOpaqueSheetBackground(normalizedSpriteData(img, CHARACTER_SHEET_WIDTH, CHARACTER_SHEET_HEIGHT))
-      characters.push(parseCharacterSheet(sheet))
+    // Preferred: the manifest lists the character files, so we never probe
+    // missing char_N.png files (each probe used to log a 404 in the console).
+    let fileNames: string[] = []
+    try {
+      const response = await fetch('/assets/pixel-office/characters/manifest.json', { cache: 'force-cache' })
+      if (response.ok) {
+        const listed = await response.json()
+        if (Array.isArray(listed)) {
+          fileNames = listed.filter((name: unknown): name is string => typeof name === 'string')
+        }
+      }
+    } catch {
+      // fall through to the legacy contiguous probe below
     }
 
-    for (let i = baseCharacterCount; i < maxCharacterCount; i++) {
-      try {
+    if (fileNames.length > 0) {
+      for (const fileName of fileNames) {
+        const img = await loadImage(`/assets/pixel-office/characters/${fileName}`)
+        const sheet = stripOpaqueSheetBackground(normalizedSpriteData(img, CHARACTER_SHEET_WIDTH, CHARACTER_SHEET_HEIGHT))
+        characters.push(parseCharacterSheet(sheet))
+      }
+    } else {
+      for (let i = 0; i < baseCharacterCount; i++) {
         const img = await loadImage(`/assets/pixel-office/characters/char_${i}.png`)
         const sheet = stripOpaqueSheetBackground(normalizedSpriteData(img, CHARACTER_SHEET_WIDTH, CHARACTER_SHEET_HEIGHT))
         characters.push(parseCharacterSheet(sheet))
-      } catch {
-        break
+      }
+
+      for (let i = baseCharacterCount; i < maxCharacterCount; i++) {
+        try {
+          const img = await loadImage(`/assets/pixel-office/characters/char_${i}.png`)
+          const sheet = stripOpaqueSheetBackground(normalizedSpriteData(img, CHARACTER_SHEET_WIDTH, CHARACTER_SHEET_HEIGHT))
+          characters.push(parseCharacterSheet(sheet))
+        } catch {
+          break
+        }
       }
     }
 

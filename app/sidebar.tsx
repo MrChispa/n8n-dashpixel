@@ -192,8 +192,6 @@ const NAV_ITEMS: { group: string; items: { href: string; icon: NavIconName; labe
     group: "nav.overview",
     items: [
       { href: "/", icon: "agents", labelKey: "nav.workflows" },
-      { href: "/pixel-office", icon: "pixelOffice", labelKey: "nav.pixelOffice" },
-      { href: "/chispa-home", icon: "chispaHome", labelKey: "nav.chispaHome" },
       { href: "/credentials", icon: "models", labelKey: "nav.credentials" },
     ],
   },

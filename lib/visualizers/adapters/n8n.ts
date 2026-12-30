@@ -174,14 +174,14 @@ function resolveStatus(input: {
   active: boolean;
   activityState?: string;
   lastExecutionStatus?: string;
-  hasTriggeredAlert: boolean;
 }): VisualizerStatus {
-  // Priority: live activity wins, then queueing, then failures, then offline/inactive.
-  if (input.activityState === "working") return "working";
-  if (input.lastExecutionStatus === "waiting") return "waiting";
-  if (input.lastExecutionStatus && FAILURE_EXECUTION_STATUSES.has(input.lastExecutionStatus)) return "error";
-  if (input.hasTriggeredAlert) return "error";
+  // Inactive flows are offline. Live activity wins; then queueing; then a failed
+  // LATEST execution. Old failures never keep a healthy flow in error — the
+  // alerts feed only the global metrics.
   if (!input.active) return "offline";
+  if (input.activityState === "working" || input.lastExecutionStatus === "running") return "working";
+  if (input.activityState === "waiting" || input.lastExecutionStatus === "waiting") return "waiting";
+  if (input.lastExecutionStatus && FAILURE_EXECUTION_STATUSES.has(input.lastExecutionStatus)) return "error";
   return "idle";
 }
 
@@ -214,7 +214,6 @@ export function mapN8nToSnapshot(raw: N8nAdapterRawData, now: number = Date.now(
       active,
       activityState: activity?.state,
       lastExecutionStatus,
-      hasTriggeredAlert: Boolean(triggeredAlert),
     });
     const name = (workflow.name ?? "").trim() || activity?.name?.trim() || "Untitled workflow";
     const triggerTypes = workflow.triggerTypes ?? [];
@@ -228,9 +227,11 @@ export function mapN8nToSnapshot(raw: N8nAdapterRawData, now: number = Date.now(
       role: triggerTypes.length > 0 ? triggerTypes.join(", ") : "workflow",
       emoji: workflow.emoji || activity?.emoji || "🤖",
       currentTool: leadWorker?.label ?? null,
-      message:
-        (leadWorker ? `${leadWorker.label} ${WORKER_STATUS_LABELS[leadWorker.status]}` : null) ??
-        (triggeredAlert ? "Ejecución fallida" : null),
+      message: leadWorker
+        ? `${leadWorker.label} ${WORKER_STATUS_LABELS[leadWorker.status]}`
+        : status === "error"
+          ? "La última ejecución falló"
+          : null,
       workers,
       executionCount: typeof workflow.executionCount === "number" ? workflow.executionCount : undefined,
       errorCount: typeof workflow.errorCount === "number" ? workflow.errorCount : undefined,
