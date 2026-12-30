@@ -462,6 +462,21 @@ export interface AgentRenderOptions {
   selectedKey?: string | null;
   hoveredKey?: string | null;
   showLabels?: boolean;
+  /** Dense scenes: only the focused agent keeps its name label. */
+  labelsOnlyForFocused?: boolean;
+}
+
+/** Roster/scene ordering: most urgent status first. */
+export const STATUS_RANK: Record<VisualizerStatus, number> = {
+  error: 0,
+  working: 1,
+  waiting: 2,
+  idle: 3,
+  offline: 4,
+};
+
+export function statusRank(status: VisualizerStatus | undefined): number {
+  return STATUS_RANK[status ?? "idle"] ?? 5;
 }
 
 function agentColor(palette: ChispaHomePalette, name: string): string {
@@ -680,6 +695,7 @@ export function drawAgent(
   drawStatusBubble(ctx, status, centerX, bodyTop);
 
   if (options.showLabels === false) return;
+  if (options.labelsOnlyForFocused && !(selected || hovered)) return;
 
   // name label (flow name only — never the external id)
   ctx.font = "700 15px ui-sans-serif, system-ui, sans-serif";

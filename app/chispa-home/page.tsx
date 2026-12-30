@@ -61,6 +61,11 @@ function useChispaLabels(): ChispaHomeLabels {
       labelToggle: t("chispa.labelToggle"),
       sceneLabel: t("chispa.sceneLabel"),
       selectAgentHint: t("chispa.selectAgentHint"),
+      filterActive: t("chispa.filterActive"),
+      filterAll: t("chispa.filterAll"),
+      filterInactive: t("chispa.filterInactive"),
+      showingCaption: t("chispa.showingCaption"),
+      noMatches: t("chispa.noMatches"),
     }),
     [t],
   );

@@ -9,6 +9,14 @@ dashboard theme**: it renders whatever `VisualizerAgent[]` + `VisualizerMetrics`
 - Each agent shows **only its display name** above the sprite (never the external id),
   a status bubble and, when reported, the current tool.
 - Click a sprite (or use the keyboard-accessible roster) to open the detail panel.
+- Filters: `Active` (default, hides `offline`) / `All` / `Inactive` chips plus quick
+  status chips (`Error`, `Waiting`, `Working`, `Idle`). The filter applies to both the
+  scene and the roster, persists in `localStorage` (`chispahome-filter`) and the roster
+  is ordered by severity (`error → working → waiting → idle → offline`, then by name).
+  Metrics stay global and the header shows `Showing N of M`. Above 24 visible agents only
+  the hovered/selected agent keeps its name label so the rooms stay readable.
+- UI copy ships in Spanish by default (`labels.ts`); every string can be overridden with
+  the `labels` prop for another language or host app.
 - All art is procedural (canvas rects/paths generated at runtime). No third-party assets,
   so no external art license applies — see "Licensing" below.
 
