@@ -75,7 +75,7 @@ export function syncAgentsToOffice(
     if (ch) {
       const displayName = activity.name?.trim()
       ch.label = displayName && displayName !== activity.agentId
-        ? `${displayName} (${activity.agentId})`
+        ? displayName
         : activity.agentId
     }
 
