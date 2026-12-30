@@ -682,13 +682,13 @@ export function drawAgent(
   if (options.showLabels === false) return;
 
   // name label (flow name only — never the external id)
-  ctx.font = "700 14px ui-sans-serif, system-ui, sans-serif";
+  ctx.font = "700 15px ui-sans-serif, system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const label = truncate(ctx, agent.name, 64);
-  const labelHeight = 18;
+  const label = truncate(ctx, agent.name, 104);
+  const labelHeight = 19;
   const labelWidth = ctx.measureText(label).width + 12;
-  const labelY = bodyTop - 24;
+  const labelY = bodyTop - 25;
   ctx.globalAlpha = selected || hovered ? 1 : 0.94;
   ctx.fillStyle = LABEL_STYLE.fill;
   roundRectPath(ctx, centerX - labelWidth / 2, labelY, labelWidth, labelHeight, 6);
@@ -700,10 +700,10 @@ export function drawAgent(
   ctx.fillStyle = LABEL_STYLE.text;
   ctx.fillText(label, centerX, labelY + labelHeight / 2 + 0.5);
 
-  // current tool pill, only when the adapter reports one
-  if (agent.currentTool) {
+  // current tool pill: only for the focused agent so rooms stay readable
+  if (agent.currentTool && (selected || hovered)) {
     ctx.font = "600 12px ui-sans-serif, system-ui, sans-serif";
-    const toolText = truncate(ctx, `⚙ ${agent.currentTool}`, 64);
+    const toolText = truncate(ctx, `⚙ ${agent.currentTool}`, 96);
     const toolWidth = ctx.measureText(toolText).width + 12;
     const toolHeight = 16;
     const toolY = labelY - toolHeight - 4;

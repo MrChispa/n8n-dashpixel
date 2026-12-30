@@ -25,6 +25,8 @@ The dashboard already has a working `/pixel-office` visualizer and shared n8n da
 - Contract, Mastra mapping and how to mount the module elsewhere: `docs/visualizers-data-contract.md` and `components/visualizers/chispahome/README.md`.
 
 ## ChispaHome — implemented
+
+![ChispaHome preview](./chispahome.webp)
 - Data-driven cozy house: `desk` (working), `kitchen` (idle), `servers` (waiting), `errors` (error), `garden` (offline).
 - Agents show only the flow name above the sprite (never the id), plus a status bubble and current tool pill.
 - Click a sprite or use the keyboard roster to open the detail panel (state, counters, tool, message, tags, workflow link when the adapter provides `metadata.workflowUrl`).
