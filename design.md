@@ -11,7 +11,7 @@ Fork of [OpenClaw Bot Review](https://github.com/xmanrui/OpenClaw-bot-review.git
 
 ## Data Flow
 ```
-Browser ←→ Next.js API Routes (BFF layer) ←→ n8n REST API (https://n8n-brainiac-n8n.cglfwq.easypanel.host/api/v1)
+Browser ←→ Next.js API Routes (BFF layer) ←→ n8n REST API (https://n8n.brainmatic.co/api/v1)
 ```
 
 All n8n API calls go through a shared `lib/n8n-client.ts` that handles:

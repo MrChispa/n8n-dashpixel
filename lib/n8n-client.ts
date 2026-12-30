@@ -1,5 +1,5 @@
-const N8N_API_URL = process.env.N8N_API_URL || 'https://n8n-brainiac-n8n.cglfwq.easypanel.host'
-const N8N_API_KEY = process.env.N8N_API_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyZDc4ZjY2YS0wYWM3LTQ3ZWItOTFiNS1hNGVjMGZmMjUwYmEiLCJpc3MiOiJuOG4iLCJhdWQiOiJwdWJsaWMtYXBpIiwianRpIjoiMmZjZGE0MDQtZWQzNi00ZjZmLWExOWQtMmY0NmJjYzUyM2QxIiwiaWF0IjoxNzc5NjA5NDU1fQ.4jwa8Ko4neYf6Vi9e4jtWncvikhtCWHpjdVddkFt9vM'
+const N8N_API_URL = process.env.N8N_API_URL || 'https://n8n.brainmatic.co'
+const N8N_API_KEY = process.env.N8N_API_KEY || ''
 const BASE = `${N8N_API_URL}/api/v1`
 const CACHE_TTL = 30_000
 
